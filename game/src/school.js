@@ -9,12 +9,16 @@ import { SPOT_BY_ID } from './spots.js';
 const LEFT = 360;
 const RIGHT = VIEW.width - 30;
 
-/** The species that may appear at `spotId` at `minute`, weighted by rarity; feeding fish count far more. */
-function candidates(spotId, minute) {
-  return SPECIES.filter((s) => s.spots.includes(spotId)).map((s) => ({
-    species: s,
-    weight: s.rarity * (isFeeding(s, minute) ? 1 : 0.08),
-  }));
+/**
+ * The species that may appear at `spotId` at `minute`, weighted by rarity; feeding fish count far
+ * more, and rain crowds the water with the aggressive hunters.
+ */
+function candidates(spotId, minute, weather) {
+  return SPECIES.filter((s) => s.spots.includes(spotId)).map((s) => {
+    let weight = s.rarity * (isFeeding(s, minute, weather) ? 1 : 0.08);
+    if (weather?.rain) weight *= s.aggressive ? 2.2 : 0.7;
+    return { species: s, weight };
+  });
 }
 
 /** Y in pixels for a depth fraction at this spot. */
@@ -30,7 +34,7 @@ let nextId = 1;
 
 export function spawnFish(state, spot, fromEdge = false) {
   const { rng } = state;
-  const pick = rng.weighted(candidates(spot.id, state.minute)).species;
+  const pick = rng.weighted(candidates(spot.id, state.minute, state.weather)).species;
   const t = rng.next();
   const kg = pick.weight[0] + (pick.weight[1] - pick.weight[0]) * t * t;
   const depth = rng.range(pick.depth[0], pick.depth[1]);

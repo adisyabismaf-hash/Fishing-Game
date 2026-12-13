@@ -4,16 +4,17 @@
 
 import { DAY, STEP } from './config.js';
 import { SPOTS, SPOT_BY_ID } from './spots.js';
-import { beginCharge, updateCharge, releaseCast, updateLure, nudgeLure, retrieve } from './cast.js';
+import { beginCharge, updateCharge, releaseCast, updateLure, nudgeLure, retrieve, gearProblem } from './cast.js';
 import { updateBites, strike } from './bite.js';
 import { updateFight } from './fight.js';
 import { stockSpot, updateSchool } from './school.js';
 import { updateParticles } from './particles.js';
 import { sellCreel, startNextDay } from './ledger.js';
-import { buyOrEquip, sellAtShop, moveShopCursor, switchShelf, shelfItems, SHELVES } from './shop.js';
+import { actOnRow, sellAtShop, moveShopCursor, switchShelf, SHELVES } from './shop.js';
 import { actionHeld, actionPressed, isHeld, wasPressed } from './input.js';
 import { say, loadGame, clearSave, createState } from './state.js';
 import { toggleMute } from './audio.js';
+import { weatherTip } from './weather.js';
 import { shopLayout, ledgerLayout } from './draw/panels.js';
 
 const inside = (m, r) => m.x >= r.x && m.x <= r.x + r.w && m.y >= r.y && m.y <= r.y + r.h;
@@ -28,11 +29,16 @@ export function startGame(state, fresh) {
   }
   state.minute = DAY.start;
   stockSpot(state);
-  say(state, `Day ${state.day} at ${SPOT_BY_ID[state.spotId].name}. Hold to cast.`, 3.5);
+  say(state, `Day ${state.day} at ${SPOT_BY_ID[state.spotId].name}. ${weatherTip(state.weather, state.day)}.`, 4);
 }
 
 export function travelTo(state, spotId) {
   if (spotId === state.spotId) return;
+  const spot = SPOT_BY_ID[spotId];
+  if (spot.pass && !state.owned.pass.includes(spot.pass)) {
+    say(state, `${spot.name} needs the ferry pass from the shop's workbench (B)`, 3, 'bad');
+    return;
+  }
   state.travel = { to: spotId, t: 0 };
   state.phase = 'travel';
   state.lure = null;
@@ -78,7 +84,7 @@ function updateShopScreen(state, frame) {
   if (wasPressed(frame, 'ArrowRight', 'KeyD', 'Tab')) switchShelf(state, 1);
   if (wasPressed(frame, 'ArrowUp', 'KeyW')) moveShopCursor(state, -1);
   if (wasPressed(frame, 'ArrowDown', 'KeyS')) moveShopCursor(state, 1);
-  if (wasPressed(frame, 'Enter', 'Space')) buyOrEquip(state, state.shopTab, shelfItems(state)[state.shopCursor].id);
+  if (wasPressed(frame, 'Enter', 'Space')) actOnRow(state, state.shopCursor);
   if (wasPressed(frame, 'KeyE')) sellAtShop(state);
   if (!frame.mouse.clicked) return;
   const layout = shopLayout(state);
@@ -91,7 +97,7 @@ function updateShopScreen(state, frame) {
   layout.items.forEach((row, i) => {
     if (inside(frame.mouse, row)) {
       state.shopCursor = i;
-      buyOrEquip(state, state.shopTab, shelfItems(state)[i].id);
+      actOnRow(state, i);
     }
   });
   if (inside(frame.mouse, layout.sell)) sellAtShop(state);
@@ -105,7 +111,7 @@ function updateLedgerScreen(state, frame) {
     startNextDay(state);
     state.screen = 'fish';
     stockSpot(state);
-    say(state, `Day ${state.day}. The ${SPOT_BY_ID[state.spotId].name} is waking up.`, 3.5);
+    say(state, `Day ${state.day}. ${weatherTip(state.weather, state.day)}.`, 4);
   }
 }
 
@@ -146,7 +152,11 @@ function updateFishing(state, frame, dt) {
 
   switch (state.phase) {
     case 'idle':
-      if (actionPressed(frame)) beginCharge(state);
+      if (actionPressed(frame)) {
+        const problem = gearProblem(state);
+        if (problem) say(state, problem, 2.6, 'bad');
+        else beginCharge(state);
+      }
       break;
     case 'charging':
       updateCharge(state, dt);
@@ -175,8 +185,10 @@ function updateFishing(state, frame, dt) {
     case 'travel':
       state.travel.t += dt / 1.6;
       if (state.travel.t >= 0.5 && state.spotId !== state.travel.to) {
-        state.spotId = state.travel.to;
-        state.minute += DAY.travelMinutes;
+        const from = SPOT_BY_ID[state.spotId];
+        const there = SPOT_BY_ID[state.travel.to];
+        state.spotId = there.id;
+        state.minute += Math.max(there.travelMinutes ?? DAY.travelMinutes, from.travelMinutes ?? DAY.travelMinutes);
         stockSpot(state);
       }
       if (state.travel.t >= 1) {

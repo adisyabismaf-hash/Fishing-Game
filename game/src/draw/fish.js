@@ -1,8 +1,8 @@
 // Draws a fish of any species from its `look` in species.js: a body outline per shape (perch, bream,
-// pike, wrasse, mackerel, grouper, cod, ribbon, eel, ray), shaded back to belly, with its fins, its
+// pike, wrasse, mackerel, grouper, cod, ribbon, eel, ray, gar, arapaima, piranha), shaded back to belly, with its fins, its
 // markings, an eye and a tail that beats with the swim phase. Drawn facing right, then mirrored.
 
-const ASPECT = { perch: 0.38, bream: 0.56, pike: 0.2, wrasse: 0.36, mackerel: 0.24, grouper: 0.42, cod: 0.3, ribbon: 0.11, eel: 0.1, ray: 0.7 };
+const ASPECT = { perch: 0.38, bream: 0.56, pike: 0.2, wrasse: 0.36, mackerel: 0.24, grouper: 0.42, cod: 0.3, ribbon: 0.11, eel: 0.1, ray: 0.7, gar: 0.13, arapaima: 0.2, piranha: 0.62 };
 
 /** On-screen length in pixels for a fish of `kg`, from its species' size and weight range. */
 export function fishLength(species, kg, zoom = 1) {
@@ -34,7 +34,7 @@ export function drawFish(ctx, species, kg, x, y, facing, phase, opts = {}) {
 function bodyPath(ctx, shape, L, H) {
   const nose = L * 0.5;
   const tailBase = -L * 0.36;
-  const snout = shape === 'pike' ? 0.06 : shape === 'grouper' ? 0.16 : 0.1;
+  const snout = shape === 'pike' || shape === 'gar' ? 0.06 : shape === 'grouper' || shape === 'piranha' ? 0.18 : 0.1;
   ctx.beginPath();
   ctx.moveTo(nose, H * snout);
   ctx.bezierCurveTo(nose - L * 0.06, -H * 0.42, L * 0.12, -H * 0.62, -L * 0.08, -H * 0.5);
@@ -64,7 +64,10 @@ function drawBodied(ctx, look, L, H, phase) {
   ctx.fill();
   ctx.restore();
 
-  // Dorsal and anal fins.
+  // Dorsal and anal fins; the river giants carry theirs far back, by the tail.
+  const backFins = look.shape === 'gar' || look.shape === 'arapaima';
+  ctx.save();
+  if (backFins) ctx.translate(-L * 0.18, 0);
   ctx.fillStyle = look.fin;
   ctx.beginPath();
   const dorsalH = look.shape === 'perch' || look.shape === 'grouper' ? H * 0.42 : H * 0.28;
@@ -91,6 +94,7 @@ function drawBodied(ctx, look, L, H, phase) {
   ctx.quadraticCurveTo(-L * 0.18, H * 0.5 + H * 0.3, -L * 0.28, H * 0.3);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
 
   // Body, shaded from back to belly.
   bodyPath(ctx, look.shape, L, H);
@@ -104,6 +108,14 @@ function drawBodied(ctx, look, L, H, phase) {
   ctx.save();
   ctx.clip();
   drawMarkings(ctx, look, L, H);
+  if (look.shape === 'arapaima' && look.pattern !== 'none') {
+    // The red-edged rear third that gives the giant its name on the river.
+    const red = ctx.createLinearGradient(-L * 0.05, 0, -L * 0.4, 0);
+    red.addColorStop(0, 'rgba(168,53,42,0)');
+    red.addColorStop(1, 'rgba(168,53,42,0.75)');
+    ctx.fillStyle = red;
+    ctx.fillRect(-L * 0.5, -H, L * 0.45, H * 2);
+  }
   // A soft sheen along the flank.
   const sheen = ctx.createLinearGradient(0, -H * 0.4, 0, H * 0.1);
   sheen.addColorStop(0, 'rgba(255,255,255,0)');
@@ -134,7 +146,7 @@ function drawBodied(ctx, look, L, H, phase) {
   ctx.globalAlpha /= 0.85;
   ctx.strokeStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath();
-  const jaw = look.shape === 'pike' ? L * 0.14 : look.shape === 'grouper' ? L * 0.1 : L * 0.05;
+  const jaw = look.shape === 'pike' ? L * 0.14 : look.shape === 'grouper' || look.shape === 'piranha' ? L * 0.1 : L * 0.05;
   ctx.moveTo(L * 0.5, H * 0.1);
   ctx.lineTo(L * 0.5 - jaw, H * 0.14);
   ctx.stroke();
@@ -152,6 +164,43 @@ function drawBodied(ctx, look, L, H, phase) {
   ctx.arc(L * 0.39, -H * 0.13, eyeR * 0.22, 0, Math.PI * 2);
   ctx.fill();
 
+  if (look.shape === 'gar') {
+    // The long toothy beak, ahead of the eye.
+    ctx.fillStyle = look.back;
+    ctx.beginPath();
+    ctx.moveTo(L * 0.46, -H * 0.18);
+    ctx.lineTo(L * 0.72, -H * 0.04);
+    ctx.lineTo(L * 0.72, H * 0.06);
+    ctx.lineTo(L * 0.46, H * 0.24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.moveTo(L * 0.47, H * 0.03);
+    ctx.lineTo(L * 0.72, H * 0.01);
+    ctx.stroke();
+    ctx.fillStyle = '#f4f0e0';
+    for (let i = 0; i < 7; i += 1) {
+      const tx = L * (0.5 + i * 0.03);
+      ctx.beginPath();
+      ctx.moveTo(tx, H * 0.02);
+      ctx.lineTo(tx + 1.5, H * 0.08);
+      ctx.lineTo(tx + 3, H * 0.02);
+      ctx.fill();
+    }
+  }
+  if (look.shape === 'piranha') {
+    // The underbite and its row of triangle teeth.
+    ctx.fillStyle = '#f4f0e0';
+    for (let i = 0; i < 4; i += 1) {
+      const tx = L * (0.4 + i * 0.025);
+      ctx.beginPath();
+      ctx.moveTo(tx, H * 0.12);
+      ctx.lineTo(tx + L * 0.012, H * 0.04);
+      ctx.lineTo(tx + L * 0.024, H * 0.12);
+      ctx.fill();
+    }
+  }
   if (look.pattern === 'glow') {
     // The grouper's own lantern: a lure on a stalk over its brow.
     ctx.strokeStyle = look.fin;

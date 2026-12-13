@@ -1,6 +1,7 @@
 // Casting: the power meter that swings while the button is held, the lure's arc through the air,
 // its sink to the depth the lure is made for, and nudging it up or down once it rests.
-// The rod in hand sets how far a full cast flies; the lure sets how deep it sinks.
+// The rod in hand sets how far a full cast flies; the lure or bait sets how deep it sinks. A broken
+// rod or snapped line keeps the boat from casting until the shop mends it.
 
 import { BOAT, CAST, WATERLINE, VIEW } from './config.js';
 import { gearItem } from './gear.js';
@@ -8,6 +9,7 @@ import { SPOT_BY_ID } from './spots.js';
 import { depthToY } from './school.js';
 import { addRipple, addSplash } from './particles.js';
 import { play } from './audio.js';
+import { conditionOf } from './state.js';
 
 /** Where the rod tip is, with the rod raised a little more when `lift` (0..1) is up. */
 export function rodTip(state, lift = 0) {
@@ -18,6 +20,15 @@ export function rodTip(state, lift = 0) {
 export function castRange(state) {
   const rod = gearItem('rod', state.equipped.rod);
   return Math.min(VIEW.width - 70 - BOAT.x, CAST.baseRange * rod.range);
+}
+
+/** Why the boat cannot cast right now (a broken rod or line), or null when it can. */
+export function gearProblem(state) {
+  const rod = gearItem('rod', state.equipped.rod);
+  const line = gearItem('line', state.equipped.line);
+  if (conditionOf(state, 'rod', rod.id) <= 0) return `The ${rod.name} is broken. Mend it at the shop (B)`;
+  if (conditionOf(state, 'line', line.id) <= 0) return `The ${line.name} is snapped. Respool it at the shop (B)`;
+  return null;
 }
 
 export function beginCharge(state) {

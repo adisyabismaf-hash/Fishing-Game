@@ -3,7 +3,7 @@
 
 import { VIEW, WATERLINE } from '../config.js';
 import { skyAt } from '../clock.js';
-import { drawSky } from './sky.js';
+import { drawSky, drawRain, drawMoonPath } from './sky.js';
 import { drawUnderwater, drawSurface, drawDepthGauge } from './water.js';
 import { drawFish } from './fish.js';
 import { drawBoat, drawRodAndLine } from './angler.js';
@@ -16,8 +16,10 @@ export function drawScene(ctx, state) {
   drawUnderwater(ctx, state);
   drawSchool(ctx, state);
   drawSurface(ctx, state);
+  drawMoonPath(ctx, state);
   drawBoat(ctx, state);
   drawRodAndLine(ctx, state);
+  drawRain(ctx, state);
 
   if (state.screen === 'title') {
     drawTitle(ctx, state);

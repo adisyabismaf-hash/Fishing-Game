@@ -1,4 +1,4 @@
-// The screenshot scenes behind ?shot=fight|bite|catch|ledger|shop. Each builds a day with the game's
+// The screenshot scenes behind ?shot=fight|bite|catch|ledger|shop|oxbow. Each builds a day with the game's
 // own functions (catches landed through the ledger, fish spawned by the school, the bite and fight
 // run forward step by step with their real rules) so every frame is the game's own render, and the
 // same seed always stages the same frame.
@@ -142,6 +142,34 @@ const SCENES = {
     ]);
     run(state, 1);
     state.screen = 'ledger';
+    return state;
+  },
+
+  /** Rain on Blackwater Oxbow: an Arapaima on the heavy cable, rolling away from the boat. */
+  oxbow(seed) {
+    const state = baseDay(seed, { spotId: 'oxbow', minute: H(14, 25), day: 9, coins: 2310, gear: { rod: 'ironwood', line: 'cable', lure: 'meat' } });
+    state.owned.pass.push('oxbow');
+    state.bait.meat = 2;
+    state.weather = { sky: 'rain', rain: true, moon: 0.5, moonlit: false };
+    state.condition.rod.ironwood = 0.71;
+    earlierCatches(state, [
+      ['oxbowshiner', 0.12, H(9, 5), 'oxbow'],
+      ['piranha', 1.1, H(10, 40), 'oxbow'],
+      ['alligatorgar', 21.4, H(12, 10), 'oxbow'],
+    ]);
+    stockSpot(state);
+    run(state, 2);
+    placeLure(state, 900, 0.7);
+    const fish = hookedFish(state, 'arapaima', 52.6, 900, 0.7);
+    startFight(state, fish);
+    run(state, 9, () => {
+      const h = state.hooked;
+      if (!h) return 'stop';
+      const lean = h.surge > 0 ? -h.side : 0;
+      updateFight(state, STEP, { reel: h.surge <= 0 && h.tension < 0.8, lean });
+      if (state.time > 4 && h.surge > 0.4 && h.tension > 0.7 && h.distance > 320) return 'stop';
+      return null;
+    });
     return state;
   },
 

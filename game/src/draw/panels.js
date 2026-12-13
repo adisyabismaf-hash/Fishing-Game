@@ -5,10 +5,10 @@
 import { VIEW } from '../config.js';
 import { SPECIES, SPECIES_BY_ID } from '../species.js';
 import { SPOT_BY_ID } from '../spots.js';
-import { GEAR } from '../gear.js';
-import { SHELVES, SHELF_NAMES, owns } from '../shop.js';
+import { SHELVES, SHELF_NAMES, shelfRows } from '../shop.js';
 import { daySummary, unsoldValue, speciesFound } from '../ledger.js';
 import { clockLabel } from '../clock.js';
+import { rollWeather, weatherTip } from '../weather.js';
 import { drawFish, fishLength } from './fish.js';
 import { panel, coin, FONT, SERIF } from './hud.js';
 
@@ -166,8 +166,11 @@ export function drawCatchCardPanel(ctx, state) {
 export function shopLayout(state) {
   const x = 150;
   const y = 70;
-  const tabs = SHELVES.map((_, i) => ({ x: x + 30 + i * 150, y: y + 82, w: 140, h: 34 }));
-  const items = GEAR[state.shopTab].map((_, i) => ({ x: x + 30, y: y + 130 + i * 84, w: 600, h: 76 }));
+  const rows = shelfRows(state);
+  // Rows share the shelf's height: roomy for a short shelf, tighter for a long one.
+  const step = Math.min(78, Math.floor(392 / Math.max(1, rows.length)));
+  const tabs = SHELVES.map((_, i) => ({ x: x + 30 + i * 124, y: y + 82, w: 118, h: 34 }));
+  const items = rows.map((_, i) => ({ x: x + 30, y: y + 128 + i * step, w: 610, h: step - 6 }));
   return {
     x, y, w: 980, h: 560,
     tabs,
@@ -176,6 +179,8 @@ export function shopLayout(state) {
     close: { x: x + 900, y: y + 24, w: 52, h: 34 },
   };
 }
+
+const TONES = { good: '#3a7d4f', info: '#3a5d5c', muted: '#8a7a5e', bad: '#b8452f' };
 
 export function drawShop(ctx, state) {
   const L = shopLayout(state);
@@ -199,18 +204,17 @@ export function drawShop(ctx, state) {
     ctx.roundRect(tab.x, tab.y, tab.w, tab.h, 8);
     ctx.fill();
     ctx.fillStyle = on ? '#fff4dc' : '#5a4a32';
-    ctx.font = `bold 16px ${FONT}`;
+    ctx.font = `bold 15px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.fillText(SHELF_NAMES[SHELVES[i]], tab.x + tab.w / 2, tab.y + 23);
     ctx.textAlign = 'left';
   });
 
-  const items = GEAR[state.shopTab];
-  items.forEach((item, i) => {
+  const rows = shelfRows(state);
+  rows.forEach((row, i) => {
     const r = L.items[i];
     const selected = i === state.shopCursor;
-    const have = owns(state, state.shopTab, item.id);
-    const using = state.equipped[state.shopTab] === item.id;
+    const compact = r.h < 64;
     ctx.fillStyle = selected ? 'rgba(58, 93, 92, 0.18)' : 'rgba(255,255,255,0.35)';
     ctx.beginPath();
     ctx.roundRect(r.x, r.y, r.w, r.h, 8);
@@ -220,27 +224,31 @@ export function drawShop(ctx, state) {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-    drawGearIcon(ctx, state.shopTab, item, r.x + 46, r.y + r.h / 2);
+    drawGearIcon(ctx, row.icon.slot, row.icon.item, r.x + 42, r.y + r.h / 2, compact ? 0.8 : 1);
     ctx.fillStyle = '#2b2116';
-    ctx.font = `bold 20px ${SERIF}`;
-    ctx.fillText(item.name, r.x + 96, r.y + 30);
+    ctx.font = `bold ${compact ? 17 : 20}px ${SERIF}`;
+    ctx.fillText(row.name, r.x + 88, r.y + r.h * 0.44);
     ctx.fillStyle = '#5a4a32';
-    ctx.font = `14px ${FONT}`;
-    ctx.fillText(item.note, r.x + 96, r.y + 54);
+    ctx.font = `${compact ? 13 : 14}px ${FONT}`;
+    ctx.fillText(row.note, r.x + 88, r.y + r.h * 0.44 + (compact ? 19 : 23));
     ctx.textAlign = 'right';
-    if (using) {
-      ctx.fillStyle = '#3a7d4f';
-      ctx.font = `bold 15px ${FONT}`;
-      ctx.fillText('IN USE', r.x + r.w - 18, r.y + 44);
-    } else if (have) {
-      ctx.fillStyle = '#3a5d5c';
-      ctx.font = `bold 15px ${FONT}`;
-      ctx.fillText('OWNED · equip', r.x + r.w - 18, r.y + 44);
-    } else {
-      ctx.fillStyle = state.coins >= item.price ? '#2b2116' : '#b8452f';
+    const rx = r.x + r.w - 18;
+    const mid = r.y + r.h / 2 + (row.right.sub ? -4 : 6);
+    if (row.right.price != null) {
+      const price = String(row.right.price);
+      ctx.fillStyle = state.coins >= row.right.price ? '#2b2116' : '#b8452f';
       ctx.font = `bold 22px ${SERIF}`;
-      ctx.fillText(String(item.price), r.x + r.w - 18, r.y + 46);
-      coin(ctx, r.x + r.w - 30 - ctx.measureText(String(item.price)).width, r.y + 38, 8);
+      ctx.fillText(price, rx, mid + 2);
+      coin(ctx, rx - 12 - ctx.measureText(price).width, mid - 6, 8);
+    } else {
+      ctx.fillStyle = TONES[row.right.tone] ?? TONES.info;
+      ctx.font = `bold 14px ${FONT}`;
+      ctx.fillText(row.right.text, rx, mid);
+    }
+    if (row.right.sub) {
+      ctx.fillStyle = '#7a6a4e';
+      ctx.font = `12px ${FONT}`;
+      ctx.fillText(row.right.sub, rx, mid + 18);
     }
     ctx.textAlign = 'left';
   });
@@ -279,15 +287,17 @@ export function drawShop(ctx, state) {
   ctx.fillText(String(state.coins), cx + 86, L.y + 522);
   ctx.fillStyle = '#6b5a3e';
   ctx.font = `13px ${FONT}`;
-  ctx.fillText('◀ ▶ shelf · ▲ ▼ pick · ENTER buy or equip · click works too', L.x + 30, L.y + L.h - 24);
+  const tip = state.shopTab === 'bait' ? ' · small fish: pellets · medium: crickets, shrimp, live fish · giants: meat or cut fish' : '';
+  ctx.fillText(`◀ ▶ shelf · ▲ ▼ pick · ENTER buy or use · click works too${tip}`, L.x + 30, L.y + L.h - 24);
 }
 
-function drawGearIcon(ctx, slot, item, x, y) {
+function drawGearIcon(ctx, slot, item, x, y, scale = 1) {
   ctx.save();
   ctx.translate(x, y);
+  ctx.scale(scale, scale);
   if (slot === 'rod') {
-    ctx.strokeStyle = item.id === 'stormglass' ? '#4f8fa6' : item.id === 'ashline' ? '#b48a4a' : '#6b4a28';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = { stormglass: '#4f8fa6', ashline: '#b48a4a', ironwood: '#3a2a1a' }[item.id] ?? '#6b4a28';
+    ctx.lineWidth = item.id === 'ironwood' ? 6 : 4;
     ctx.beginPath();
     ctx.moveTo(-26, 22);
     ctx.quadraticCurveTo(0, -4, 28, -26);
@@ -301,6 +311,22 @@ function drawGearIcon(ctx, slot, item, x, y) {
     ctx.fillRect(-22, -20, 44, 40);
     ctx.fillStyle = item.colour;
     for (let i = 0; i < 6; i += 1) ctx.fillRect(-18, -16 + i * 6, 36, 3);
+  } else if (slot === 'pass') {
+    ctx.fillStyle = '#e9d9a8';
+    ctx.strokeStyle = '#8a6d3b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-24, -15, 48, 30, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#3a5d5c';
+    ctx.beginPath();
+    ctx.moveTo(-16, 4);
+    ctx.quadraticCurveTo(-4, -10, 6, 2);
+    ctx.quadraticCurveTo(12, 8, 18, -4);
+    ctx.stroke();
+  } else if (item.bait) {
+    drawBaitShape(ctx, item);
   } else {
     ctx.fillStyle = item.colour;
     ctx.beginPath();
@@ -311,6 +337,75 @@ function drawGearIcon(ctx, slot, item, x, y) {
     ctx.beginPath();
     ctx.arc(6, 14, 7, Math.PI, Math.PI * 2.4, true);
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** A bait as a little picture: pellets, a cricket, a shrimp, a meat chunk, a minnow or a cut chunk. */
+export function drawBaitShape(ctx, item, small = false) {
+  const k = small ? 0.4 : 1;
+  ctx.save();
+  ctx.scale(k, k);
+  ctx.fillStyle = item.colour;
+  ctx.strokeStyle = 'rgba(40,30,20,0.6)';
+  ctx.lineWidth = 1.5;
+  if (item.kind === 'pellet') {
+    for (const [dx, dy] of [[-8, 4], [4, 6], [-2, -6], [9, -3], [-12, -5]]) {
+      ctx.beginPath();
+      ctx.arc(dx, dy, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (item.kind === 'insect') {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 16, 6, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-4, 2);
+    ctx.lineTo(-14, 14);
+    ctx.moveTo(4, 2);
+    ctx.lineTo(10, 14);
+    ctx.moveTo(14, -3);
+    ctx.lineTo(24, -14);
+    ctx.stroke();
+  } else if (item.kind === 'shrimp') {
+    ctx.beginPath();
+    ctx.arc(0, 0, 13, Math.PI * 0.15, Math.PI * 1.35);
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = item.colour;
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#7a3a2a';
+    ctx.beginPath();
+    ctx.moveTo(12, 4);
+    ctx.lineTo(24, -6);
+    ctx.stroke();
+  } else if (item.kind === 'meat' || item.kind === 'cutbait') {
+    ctx.beginPath();
+    ctx.moveTo(-16, -8);
+    ctx.lineTo(12, -12);
+    ctx.lineTo(18, 6);
+    ctx.lineTo(-12, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = item.kind === 'meat' ? '#f2d7c8' : '#cfd6c8';
+    ctx.fillRect(-8, -4, 14, 3);
+  } else {
+    // A small live fish.
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 16, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-14, 0);
+    ctx.lineTo(-24, -7);
+    ctx.lineTo(-24, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#1b1b1b';
+    ctx.beginPath();
+    ctx.arc(9, -1, 1.8, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -335,28 +430,28 @@ export function drawJournal(ctx, state) {
     const col = i % 4;
     const row = Math.floor(i / 4);
     const cx = x + 30 + col * 262;
-    const cy = y + 80 + row * 172;
+    const cy = y + 76 + row * 134;
     const entry = state.journal[s.id];
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     ctx.beginPath();
-    ctx.roundRect(cx, cy, 250, 160, 8);
+    ctx.roundRect(cx, cy, 250, 126, 8);
     ctx.fill();
     if (entry) {
-      drawFish(ctx, s, entry.bestKg, cx + 125, cy + 62, 1, 0.6, { zoom: Math.min(1.6, 120 / fishLength(s, entry.bestKg)) });
+      drawFish(ctx, s, entry.bestKg, cx + 125, cy + 44, 1, 0.6, { zoom: Math.min(1.4, 104 / fishLength(s, entry.bestKg)) });
     } else {
       ctx.globalAlpha = 0.9;
-      drawFish(ctx, { ...s, look: { ...s.look, back: '#4a4436', belly: '#4a4436', fin: '#4a4436', patternColor: '#4a4436', pattern: 'none' } }, s.weight[0], cx + 125, cy + 62, 1, 0.6, { zoom: Math.min(1.6, 110 / fishLength(s, s.weight[0])) });
+      drawFish(ctx, { ...s, look: { ...s.look, back: '#4a4436', belly: '#4a4436', fin: '#4a4436', patternColor: '#4a4436', pattern: 'none' } }, s.weight[0], cx + 125, cy + 44, 1, 0.6, { zoom: Math.min(1.4, 96 / fishLength(s, s.weight[0])) });
       ctx.globalAlpha = 1;
     }
     ctx.fillStyle = '#2b2116';
     ctx.font = `bold 15px ${SERIF}`;
-    ctx.fillText(entry ? s.name : '???', cx + 12, cy + 122);
+    ctx.fillText(entry ? s.name : '???', cx + 12, cy + 88);
     ctx.fillStyle = '#6b5a3e';
     ctx.font = `12px ${FONT}`;
     const where = s.spots.map((id) => SPOT_BY_ID[id].name.split(' ')[0]).join(', ');
     const when = s.hours.map(([a, b]) => `${clockLabel(a)}–${clockLabel(b)}`).join(', ');
-    ctx.fillText(entry ? `${entry.count} caught · best ${entry.bestKg.toFixed(2)} kg` : `Seen around ${where}`, cx + 12, cy + 140);
-    ctx.fillText(entry ? `${where} · ${when}` : `Feeds ${when}`, cx + 12, cy + 154);
+    ctx.fillText(entry ? `${entry.count} caught · best ${entry.bestKg.toFixed(2)} kg` : `Seen around ${where}`, cx + 12, cy + 105);
+    ctx.fillText(entry ? `${where} · ${when}` : `Feeds ${when}`, cx + 12, cy + 119);
   });
 }
 
@@ -442,6 +537,8 @@ export function drawLedger(ctx, state) {
   ctx.fillStyle = '#6b5a3e';
   ctx.font = `13px ${FONT}`;
   ctx.fillText(`Purse ${state.coins} + ${unsoldValue(state)} from the market`, tx, L.y + 588);
+  const tomorrow = rollWeather(state.seed, state.day + 1);
+  ctx.fillText(`Tomorrow: ${weatherTip(tomorrow, state.day + 1)}`, tx, L.y + 606);
 }
 
 export function drawTravelFade(ctx, state) {

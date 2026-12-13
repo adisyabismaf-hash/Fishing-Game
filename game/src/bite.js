@@ -9,7 +9,7 @@ import { SPOT_BY_ID } from './spots.js';
 import { yToDepth } from './school.js';
 import { startFight } from './fight.js';
 import { addRipple, addSplash } from './particles.js';
-import { say } from './state.js';
+import { say, baitCount } from './state.js';
 import { play } from './audio.js';
 
 const NOTICE_RADIUS = 300;
@@ -21,7 +21,8 @@ export function interest(state, fish) {
   const lureItem = gearItem('lure', state.equipped.lure);
   const spot = SPOT_BY_ID[state.spotId];
   let keen = lureAppeal(fish.species, lureItem.kind);
-  if (!isFeeding(fish.species, state.minute)) keen *= 0.06;
+  if (!isFeeding(fish.species, state.minute, state.weather)) keen *= 0.06;
+  if (state.weather?.rain && fish.species.aggressive) keen *= 1.4;
   const depth = yToDepth(spot, lure.y);
   const [lo, hi] = fish.species.depth;
   const off = depth < lo ? lo - depth : depth > hi ? depth - hi : 0;
@@ -86,6 +87,7 @@ export function updateBites(state, dt) {
         addRipple(state, lure.x, 0.5);
         play('tick', 0.4);
       } else {
+        useBait(state);
         fish.mode = 'bite';
         fish.timer = BITE_WINDOW + gearItem('rod', state.equipped.rod).flex * 0.6;
         lure.twitch = 1.6;
@@ -129,4 +131,15 @@ export function strike(state) {
   lure.twitch = 0.6;
   addRipple(state, lure.x, 0.6);
   play('tick', 0.3);
+}
+
+/** A real bite takes the bait off the hook, landed or not; the last one put back on the Crumb Ball. */
+export function useBait(state) {
+  const item = gearItem('lure', state.equipped.lure);
+  if (!item?.bait) return;
+  state.bait[item.id] = Math.max(0, baitCount(state, item.id) - 1);
+  if (state.bait[item.id] === 0) {
+    state.equipped.lure = 'crumb';
+    say(state, `That was the last ${item.name}. Back to the Crumb Ball.`, 2.6, 'bad');
+  }
 }

@@ -1,4 +1,4 @@
-// The three places the boat can anchor. Each has its own water colour, floor depth (in metres, shown
+// The four places the boat can anchor (the last needs a ferry pass and a long trip). Each has its own water colour, floor depth (in metres, shown
 // on the HUD, and in pixels of the cross-section), scenery and a crowd of fish that live there.
 
 export const SPOTS = [
@@ -34,6 +34,19 @@ export const SPOTS = [
     water: { top: '#2a5f86', bottom: '#040c1c', tint: 'rgba(20, 40, 90, 0.14)' },
     scenery: 'trench',
     population: 10,
+  },
+  {
+    id: 'oxbow',
+    key: '4',
+    name: 'Blackwater Oxbow',
+    blurb: 'Up the river, a still loop of tea-dark water under drowned trees. Giants live here.',
+    depthMetres: 7,
+    floorY: 640,
+    water: { top: '#6a6a3a', bottom: '#1c1a0e', tint: 'rgba(120, 100, 40, 0.12)' },
+    scenery: 'oxbow',
+    population: 10,
+    travelMinutes: 70,
+    pass: 'oxbow',
   },
 ];
 

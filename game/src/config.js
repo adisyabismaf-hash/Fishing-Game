@@ -17,7 +17,7 @@ export const STEP = 1 / 60;
 /** The day: it starts at dawn and the angler heads home at night. Minutes since midnight. */
 export const DAY = {
   start: 5 * 60,
-  end: 21 * 60 + 30,
+  end: 23 * 60,
   /** Game minutes that pass per real second while the line is out or the boat is idle. */
   minutesPerSecond: 2.2,
   /** Game minutes a trip between spots costs. */

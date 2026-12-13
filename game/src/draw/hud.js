@@ -1,14 +1,18 @@
 // The heads-up display, kept in the sky band so the water stays clear: the clock and spot card, the
 // catch counter and what the day is worth, the cast power meter, the bite alarm over the float, the
 // fight panel (line tension against the line's limit, the fish's strength, which way it runs) and
-// the hint strip with the keys for the current moment.
+// the hint strip with the keys for the current moment. The clock card also shows today's weather and
+// the wear on the rod and line, with what is on the hook.
 
 import { VIEW, WATERLINE, BOAT } from '../config.js';
 import { clockLabel, partOfDay } from '../clock.js';
 import { SPOT_BY_ID, SPOTS } from '../spots.js';
 import { gearItem } from '../gear.js';
+import { lineHolds } from '../fight.js';
 import { catchCount, dayValue } from '../ledger.js';
 import { isMuted } from '../audio.js';
+import { conditionOf, baitCount } from '../state.js';
+import { weatherLabel, moonName } from '../weather.js';
 
 export const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
 export const SERIF = 'Georgia, "Times New Roman", serif';
@@ -51,7 +55,7 @@ export function drawHud(ctx, state) {
 
 function drawClockCard(ctx, state) {
   const spot = SPOT_BY_ID[state.spotId];
-  panel(ctx, 14, 12, 248, 66);
+  panel(ctx, 14, 12, 248, 128);
   ctx.fillStyle = '#ffe9b8';
   ctx.font = `bold 26px ${FONT}`;
   ctx.fillText(clockLabel(state.minute), 28, 44);
@@ -61,6 +65,79 @@ function drawClockCard(ctx, state) {
   ctx.fillStyle = '#9fd3c7';
   ctx.font = `13px ${FONT}`;
   ctx.fillText(`${spot.name} · ${spot.depthMetres} m deep`, 28, 66);
+
+  // Today's sky and what it does to the fish.
+  const w = state.weather;
+  if (w) {
+    drawWeatherIcon(ctx, w, 36, 84);
+    ctx.fillStyle = w.rain ? '#9fc3ff' : w.moonlit ? '#e8ecff' : '#c9d3df';
+    ctx.font = `bold 12px ${FONT}`;
+    const tip = w.rain ? 'Rain · hunters out all day' : `${weatherLabel(w)} · ${moonName(state.day)}${w.moonlit ? ' · night bite' : ''}`;
+    ctx.fillText(tip, 52, 88);
+  }
+
+  // Rod, line and what is on the hook, with wear.
+  const rod = gearItem('rod', state.equipped.rod);
+  const line = gearItem('line', state.equipped.line);
+  const lure = gearItem('lure', state.equipped.lure);
+  const rc = conditionOf(state, 'rod', rod.id);
+  const lc = conditionOf(state, 'line', line.id);
+  const tone = (c) => (c <= 0 ? '#ff7a5c' : c < 0.5 ? '#ffd36b' : '#9fd3c7');
+  ctx.font = `12px ${FONT}`;
+  let x = 28;
+  const part = (text, colour) => {
+    ctx.fillStyle = colour;
+    ctx.fillText(text, x, 110);
+    x += ctx.measureText(text).width + 8;
+  };
+  part(`Rod ${rc <= 0 ? 'BROKEN' : `${Math.round(rc * 100)}%`}`, tone(rc));
+  part(`Line ${lc <= 0 ? 'SNAPPED' : `${Math.round(lc * 100)}%`}`, tone(lc));
+  ctx.fillStyle = '#ffe9b8';
+  ctx.fillText(`On the hook: ${lure.bait ? `${lure.name} ×${baitCount(state, lure.id)}` : lure.name}`, 28, 128);
+}
+
+/** A tiny sun, cloud, rain cloud or moon for the clock card. */
+function drawWeatherIcon(ctx, w, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (w.rain || w.sky === 'cloudy') {
+    ctx.fillStyle = w.rain ? '#8a96a8' : '#d8dee8';
+    ctx.beginPath();
+    ctx.arc(-4, 0, 5, 0, Math.PI * 2);
+    ctx.arc(3, -2, 6, 0, Math.PI * 2);
+    ctx.arc(8, 1, 4, 0, Math.PI * 2);
+    ctx.fill();
+    if (w.rain) {
+      ctx.strokeStyle = '#9fc3ff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (const dx of [-4, 1, 6]) {
+        ctx.moveTo(dx, 6);
+        ctx.lineTo(dx - 2, 11);
+      }
+      ctx.stroke();
+    }
+  } else if (w.moonlit) {
+    ctx.fillStyle = '#eef0ff';
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#ffd36b';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffd36b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.moveTo(Math.cos(a) * 7, Math.sin(a) * 7);
+      ctx.lineTo(Math.cos(a) * 9.5, Math.sin(a) * 9.5);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawCatchCard(ctx, state) {
@@ -101,7 +178,7 @@ function drawSpotTabs(ctx, state) {
 
 function drawPowerMeter(ctx, state) {
   const x = BOAT.x - 150;
-  const y = 110;
+  const y = 176;
   const h = 150;
   panel(ctx, x - 8, y - 26, 40, h + 40, 0.65);
   ctx.fillStyle = '#9aa7b8';
@@ -158,7 +235,7 @@ function drawFightPanel(ctx, state) {
   ctx.fillText('FISH ON!', x + 14, y + 22);
   ctx.fillStyle = '#9aa7b8';
   ctx.font = `12px ${FONT}`;
-  ctx.fillText(`${(h.distance / 18).toFixed(1)} m out · ${line.name} holds ${line.holdKg} kg`, x + 92, y + 22);
+  ctx.fillText(`${(h.distance / 18).toFixed(1)} m out · ${line.name} holds ${lineHolds(state).toFixed(1)} kg`, x + 92, y + 22);
 
   // Tension bar with its safe, risky and snapping zones.
   const bx = x + 14;
@@ -192,7 +269,7 @@ function drawFightPanel(ctx, state) {
   ctx.fillStyle = '#e07a5f';
   ctx.fillRect(bx + 92, sy, 140 * (h.stamina / h.staminaMax), 10);
   // The fish's weight against what the line is rated for.
-  const load = h.fish.kg / line.holdKg;
+  const load = h.fish.kg / lineHolds(state);
   ctx.fillStyle = load > 0.8 ? '#ff8a5c' : load > 0.4 ? '#ffd36b' : '#c9d3df';
   ctx.fillText(load > 0.8 ? 'TOO HEAVY FOR LINE?' : load > 0.4 ? 'HEAVY FISH' : 'LIGHT FISH', bx + 242, sy + 9);
 
@@ -214,7 +291,7 @@ function drawFightPanel(ctx, state) {
 function drawHints(ctx, state) {
   if (state.screen !== 'fish') return;
   const hints = {
-    idle: 'Hold SPACE or mouse to charge, release to cast · 1 2 3 travel · B shop · J journal · H head home',
+    idle: 'Hold SPACE or mouse to charge, release to cast · 1-4 travel · B shop · J journal · H head home',
     charging: 'Release to cast · a fuller meter flies farther (better rods reach the far water)',
     flying: '',
     sinking: 'W / S or wheel to raise or drop the lure · watch the float',

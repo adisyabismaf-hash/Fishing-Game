@@ -1,13 +1,15 @@
 // The fight between hook and boat. The fish swims in calm spells and sudden runs; reeling during a
 // run drives the line's tension up, and leaning the rod against the run's side eases it. Too much
 // tension for too long snaps the line (the line's rated weight matters), too little lets the hook
-// slip, and a fish reeled all the way to the boat is landed.
+// slip, and a fish reeled all the way to the boat is landed. Hard fights wear the rod and line: a worn
+// line holds less, a snapped line must be respooled, a rod strained too long cracks, and a piranha
+// can bite through any line that is not wire.
 
 import { BOAT, FIGHT, WATERLINE, VIEW } from './config.js';
 import { gearItem } from './gear.js';
 import { landCatch } from './ledger.js';
 import { addSplash, addRipple } from './particles.js';
-import { say } from './state.js';
+import { say, conditionOf, setCondition } from './state.js';
 import { play } from './audio.js';
 
 export function startFight(state, fish) {
@@ -32,13 +34,18 @@ export function startFight(state, fish) {
   state.hooked.staminaMax = state.hooked.stamina;
 }
 
+/** What the equipped line holds now: its rating, less for wear (a frayed line holds 60%). */
+export function lineHolds(state) {
+  const line = gearItem('line', state.equipped.line);
+  return line.holdKg * (0.6 + 0.4 * conditionOf(state, 'line', line.id));
+}
+
 /** How hard this fish pulls on this line: its strength, its weight against the line's rating, and how tired it is. */
 export function pullOf(state) {
   const h = state.hooked;
   const fish = h.fish;
-  const line = gearItem('line', state.equipped.line);
   const tired = 0.35 + 0.65 * (h.stamina / h.staminaMax);
-  const heavy = 0.55 + 0.75 * Math.min(2.2, fish.kg / line.holdKg);
+  const heavy = 0.55 + 0.75 * Math.min(2.2, fish.kg / lineHolds(state));
   return fish.species.fight.pull * heavy * tired;
 }
 
@@ -111,6 +118,17 @@ export function updateFight(state, dt, input) {
   if (h.tension < 0.08) h.slack += dt;
   else h.slack = Math.max(0, h.slack - dt * 2);
 
+  // Wear: strain past the safe zone tires the rod (a stiff rod more than a soft one) and frays the line.
+  const strain = Math.max(0, h.tension - 0.75);
+  if (strain > 0) {
+    if (rod.price > 0) setCondition(state, 'rod', rod.id, conditionOf(state, 'rod', rod.id) - dt * strain * 0.16 * (1 - rod.flex));
+    const lineId = state.equipped.line;
+    setCondition(state, 'line', lineId, conditionOf(state, 'line', lineId) - dt * strain * 0.05);
+  }
+  if (rod.price > 0 && conditionOf(state, 'rod', rod.id) <= 0) return endFight(state, 'rodbroke');
+  if (fish.species.fight.bitesLine && !gearItem('line', state.equipped.line).biteproof && rng.chance(dt * (running ? 0.09 : 0.03))) {
+    return endFight(state, 'bitten');
+  }
   if (h.over > FIGHT.snapGrace) return endFight(state, 'snapped');
   if (h.slack > FIGHT.slipSeconds) return endFight(state, 'slipped');
   if (h.distance <= 18) return endFight(state, 'landed');
@@ -133,8 +151,19 @@ export function endFight(state, outcome) {
     fish.mode = 'flee';
     fish.facing = 1;
     state.phase = 'idle';
+    const line = gearItem('line', state.equipped.line);
+    const rod = gearItem('rod', state.equipped.rod);
     if (outcome === 'snapped') {
-      say(state, `Snap! The line gave way (${gearItem('line', state.equipped.line).name})`, 3, 'bad');
+      setCondition(state, 'line', line.id, 0);
+      say(state, `Snap! The ${line.name} broke. Respool it at the shop (B)`, 3.4, 'bad');
+      play('snap', 1);
+    } else if (outcome === 'bitten') {
+      setCondition(state, 'line', line.id, 0);
+      say(state, `Its teeth cut the ${line.name}! Only wire line holds a ${fish.species.name}`, 3.6, 'bad');
+      play('snap', 0.8);
+    } else if (outcome === 'rodbroke') {
+      setCondition(state, 'rod', rod.id, 0);
+      say(state, `Crack! The ${rod.name} broke. Mend it at the shop (B)`, 3.6, 'bad');
       play('snap', 1);
     } else {
       say(state, 'Too much slack, the hook slipped out', 3, 'bad');

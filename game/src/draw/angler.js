@@ -7,6 +7,7 @@ import { gearItem } from '../gear.js';
 import { skyAt } from '../clock.js';
 import { rodTip } from '../cast.js';
 import { surfaceY } from './water.js';
+import { drawBaitShape } from './panels.js';
 
 export function drawBoat(ctx, state) {
   const sky = skyAt(state.minute);
@@ -282,6 +283,10 @@ function drawLure(ctx, state, x, y) {
     ctx.beginPath();
     ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
     ctx.fill();
+  } else if (item.bait) {
+    // Live bait wriggles on the hook; the rest just hangs.
+    if (item.kind === 'smallfish' || item.kind === 'livefish') ctx.rotate(Math.sin(state.time * 9) * 0.35);
+    drawBaitShape(ctx, item, true);
   } else {
     ctx.fillStyle = item.colour;
     ctx.beginPath();

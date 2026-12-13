@@ -7,6 +7,8 @@ const H = (h, m = 0) => h * 60 + m;
 export const SPECIES = [
   {
     id: 'mudgill',
+    size: 'small',
+    aggressive: false,
     name: 'Mudgill Perch',
     note: 'Bold little striped feeder of the reed shallows. Bites all day.',
     spots: ['reeds'],
@@ -21,6 +23,8 @@ export const SPECIES = [
   },
   {
     id: 'copperbream',
+    size: 'smallmed',
+    aggressive: false,
     name: 'Copper Bream',
     note: 'Deep-bodied and slow, glints like a new coin. Mornings in the reeds.',
     spots: ['reeds'],
@@ -35,6 +39,8 @@ export const SPECIES = [
   },
   {
     id: 'reedpike',
+    size: 'medium',
+    aggressive: true,
     name: 'Reedlance Pike',
     note: 'An ambusher with a jaw full of needles. Chases flash at dawn and dusk.',
     spots: ['reeds', 'kelp'],
@@ -49,6 +55,8 @@ export const SPECIES = [
   },
   {
     id: 'kelpwrasse',
+    size: 'smallmed',
+    aggressive: false,
     name: 'Kelp Wrasse',
     note: 'Painted like a sunset, picks crabs off the kelp stalks.',
     spots: ['kelp'],
@@ -63,6 +71,8 @@ export const SPECIES = [
   },
   {
     id: 'tidemackerel',
+    size: 'smallmed',
+    aggressive: true,
     name: 'Tiderunner Mackerel',
     note: 'Schools in on the rising light. Fast, silver, never stops swimming.',
     spots: ['kelp'],
@@ -77,6 +87,8 @@ export const SPECIES = [
   },
   {
     id: 'snapjaw',
+    size: 'medium',
+    aggressive: true,
     name: 'Banded Snapjaw',
     note: 'Grumpy and heavy-headed; dives for the kelp roots the moment it is hooked.',
     spots: ['kelp', 'trench'],
@@ -91,6 +103,8 @@ export const SPECIES = [
   },
   {
     id: 'ribbonfish',
+    size: 'medium',
+    aggressive: true,
     name: 'Silver Ribbonfish',
     note: 'A living blade that hangs head-up in the dusk water.',
     spots: ['kelp', 'trench'],
@@ -105,6 +119,8 @@ export const SPECIES = [
   },
   {
     id: 'mooncod',
+    size: 'medium',
+    aggressive: false,
     name: 'Moonscale Cod',
     note: 'Pale and patient, cruises the trench walls. Worth the long drop.',
     spots: ['trench'],
@@ -119,10 +135,12 @@ export const SPECIES = [
   },
   {
     id: 'inkspine',
+    size: 'medium',
+    aggressive: true,
     name: 'Inkspine Eel',
     note: 'Black as squid ink, with a frilled spine. Thrashes in coils.',
     spots: ['trench', 'reeds'],
-    hours: [[H(18), H(21, 30)], [H(5), H(6, 30)]],
+    hours: [[H(18), H(23)], [H(5), H(6, 30)]],
     depth: [0.6, 1],
     lures: { crumb: 0.7, spinner: 0.1, jig: 0.8 },
     weight: [0.8, 4],
@@ -133,10 +151,12 @@ export const SPECIES = [
   },
   {
     id: 'lanterngrouper',
+    size: 'big',
+    aggressive: false,
     name: 'Lantern Grouper',
     note: 'A trench giant that carries its own glow. Bites after the sun goes.',
     spots: ['trench'],
-    hours: [[H(18, 30), H(21, 30)]],
+    hours: [[H(18, 30), H(23)]],
     depth: [0.7, 1],
     lures: { crumb: 0.1, spinner: 0.2, jig: 1, glow: 1.6 },
     weight: [6, 22],
@@ -147,6 +167,8 @@ export const SPECIES = [
   },
   {
     id: 'glasshead',
+    size: 'small',
+    aggressive: false,
     name: 'Glasshead Smelt',
     note: 'Nearly see-through. Swarms the surface at first light.',
     spots: ['reeds', 'kelp'],
@@ -161,6 +183,8 @@ export const SPECIES = [
   },
   {
     id: 'thornray',
+    size: 'medium',
+    aggressive: false,
     name: 'Thornback Skate',
     note: 'Flat as a dinner plate, glides over the trench sand. Pulls like an anchor.',
     spots: ['trench'],
@@ -173,23 +197,114 @@ export const SPECIES = [
     fight: { pull: 1, stamina: 9, runChance: 0.25, speed: 60 },
     look: { shape: 'ray', back: '#6b5b45', belly: '#e6dccb', fin: '#6b5b45', pattern: 'freckles', patternColor: '#3f3427', size: 80 },
   },
+  {
+    id: 'oxbowshiner',
+    name: 'Oxbow Shiner',
+    size: 'small',
+    aggressive: false,
+    note: 'A flick of tin in the tea-brown water. Everything eats it.',
+    spots: ['oxbow'],
+    hours: [[H(5), H(20)]],
+    depth: [0.1, 0.6],
+    lures: { crumb: 0.9, spinner: 0.4, jig: 0.1 },
+    weight: [0.04, 0.2],
+    pricePerKg: 55,
+    rarity: 10,
+    fight: { pull: 0.18, stamina: 1.4, runChance: 0.35, speed: 125 },
+    look: { shape: 'mackerel', back: '#8f8a5a', belly: '#f3efd6', fin: '#c9a54a', pattern: 'stripe', patternColor: '#d9d2a6', size: 32 },
+  },
+  {
+    id: 'piranha',
+    name: 'Red-bellied Piranha',
+    size: 'big',
+    aggressive: true,
+    note: 'Small, but all teeth. Only wire line holds it.',
+    spots: ['oxbow'],
+    hours: [[H(6), H(11)], [H(15), H(20, 30)]],
+    depth: [0.2, 0.8],
+    lures: { crumb: 0.2, spinner: 0.35, jig: 0.15 },
+    weight: [0.3, 1.6],
+    pricePerKg: 46,
+    rarity: 6,
+    fight: { pull: 0.7, stamina: 3, runChance: 0.6, speed: 150, bitesLine: true },
+    look: { shape: 'piranha', back: '#6f7682', belly: '#d8452f', fin: '#8a3b2b', pattern: 'freckles', patternColor: '#c9ccd2', size: 44 },
+  },
+  {
+    id: 'alligatorgar',
+    name: 'Alligator Gar',
+    size: 'big',
+    aggressive: true,
+    note: 'An armoured hunter with a beak of fangs. Lies still, then rolls.',
+    spots: ['oxbow'],
+    hours: [[H(5), H(9)], [H(17), H(23)]],
+    depth: [0.05, 0.55],
+    lures: { crumb: 0, spinner: 0.35, jig: 0.1 },
+    weight: [6, 38],
+    pricePerKg: 16,
+    rarity: 2.2,
+    fight: { pull: 1.05, stamina: 12, runChance: 0.5, speed: 115 },
+    look: { shape: 'gar', back: '#4d5a3a', belly: '#d9d2a8', fin: '#5d5232', pattern: 'spots', patternColor: '#26301c', size: 150 },
+  },
+  {
+    id: 'arapaima',
+    name: 'Arapaima',
+    size: 'big',
+    aggressive: false,
+    note: 'The river giant, scales edged in red. Needs the heaviest gear.',
+    spots: ['oxbow'],
+    hours: [[H(9), H(17)]],
+    depth: [0.35, 1],
+    lures: { crumb: 0, spinner: 0.12, jig: 0.08 },
+    weight: [18, 75],
+    pricePerKg: 14,
+    rarity: 1.1,
+    fight: { pull: 1.4, stamina: 20, runChance: 0.6, speed: 105 },
+    look: { shape: 'arapaima', back: '#4a5340', belly: '#c9b98a', fin: '#a8352a', pattern: 'scales', patternColor: '#b8452f', size: 176 },
+  },
 ];
 
 export const SPECIES_BY_ID = Object.fromEntries(SPECIES.map((s) => [s.id, s]));
 
-/** True when `minute` falls inside one of the species' feeding windows. */
-export function isFeeding(species, minute) {
-  return species.hours.some(([from, to]) => minute >= from && minute <= to);
+/**
+ * What each size of fish takes as natural bait, 0 (never) to over 1 (loves it). Small fish nibble
+ * pellets; small-to-medium fish take a live minnow; medium fish take crickets, shrimp or a live
+ * baitfish; the big ones want cut fish or meat. A species can override any of these in `lures`.
+ */
+export const BAIT_TASTE = {
+  small: { pellet: 1.25, insect: 0.6, shrimp: 0.4, smallfish: 0, livefish: 0, cutbait: 0.05, meat: 0 },
+  smallmed: { pellet: 0.45, insect: 0.8, shrimp: 0.8, smallfish: 1.25, livefish: 0.3, cutbait: 0.2, meat: 0.05 },
+  medium: { pellet: 0.1, insect: 1.1, shrimp: 1.1, smallfish: 0.8, livefish: 1.3, cutbait: 0.5, meat: 0.3 },
+  big: { pellet: 0, insect: 0.1, shrimp: 0.25, smallfish: 0.4, livefish: 0.9, cutbait: 1.4, meat: 1.4 },
+};
+
+export const SIZE_NAMES = { small: 'small fish', smallmed: 'small-to-medium fish', medium: 'medium fish', big: 'big fish' };
+
+/** Night, for the moonlight rule: after dusk or before first light. */
+export function isNight(minute) {
+  return minute >= 20 * 60 || minute < 5 * 60 + 20;
 }
 
-/** How keen a species is on a lure: its own taste, with the glow lure counting as a jig plus its glow bonus. */
+/**
+ * True when the species is feeding at `minute`. `env` is the day's weather (weather.js): in rain the
+ * aggressive hunters feed all day, and on a bright moonlit night the calm fish keep feeding too.
+ */
+export function isFeeding(species, minute, env = null) {
+  if (species.hours.some(([from, to]) => minute >= from && minute <= to)) return true;
+  if (!env) return false;
+  if (env.rain && species.aggressive) return true;
+  if (env.moonlit && !species.aggressive && isNight(minute)) return true;
+  return false;
+}
+
+/** How keen a species is on a lure or bait kind: its own taste, else its size class's taste for natural bait. */
 export function lureAppeal(species, lureKind) {
   if (lureKind === 'glow') return Math.max(species.lures.glow ?? 0, (species.lures.jig ?? 0) * 0.9);
-  return species.lures[lureKind] ?? 0;
+  if (species.lures[lureKind] != null) return species.lures[lureKind];
+  return BAIT_TASTE[species.size]?.[lureKind] ?? 0;
 }
 
 /** A fish's length in centimetres from its weight, by its body shape. */
 export function lengthFor(species, kg) {
-  const k = { eel: 58, ribbon: 62, pike: 44, ray: 30, bream: 30, grouper: 34, cod: 38 }[species.look.shape] ?? 36;
+  const k = { eel: 58, ribbon: 62, pike: 44, ray: 30, bream: 30, grouper: 34, cod: 38, gar: 52, arapaima: 50, piranha: 26 }[species.look.shape] ?? 36;
   return Math.round(k * Math.cbrt(kg) + 6);
 }

@@ -1,5 +1,5 @@
 // The water: the cross-section below the surface (its colour per spot and hour, light shafts, drifting
-// motes, the floor and its scenery of reeds, kelp or trench rock, a depth gauge), then the surface
+// motes, the floor and its scenery of reeds, kelp, trench rock or drowned trees, a depth gauge), then the surface
 // band itself with its swell, the sky's reflection, ripples and splashes.
 
 import { VIEW, WATERLINE } from '../config.js';
@@ -63,7 +63,7 @@ function drawMotes(ctx, state, night) {
 }
 
 function drawFloor(ctx, state, spot, night) {
-  const sand = mixColour(spot.id === 'trench' ? '#3c3a3a' : '#8a7a55', '#0a0a10', night * 0.6);
+  const sand = mixColour(spot.id === 'trench' ? '#3c3a3a' : spot.id === 'oxbow' ? '#3e3220' : '#8a7a55', '#0a0a10', night * 0.6);
   const y0 = spot.floorY;
   // Sea floor line.
   ctx.fillStyle = sand;
@@ -79,6 +79,7 @@ function drawFloor(ctx, state, spot, night) {
 
   if (spot.scenery === 'reeds') drawReedBed(ctx, state, y0, night);
   else if (spot.scenery === 'kelp') drawKelpForest(ctx, state, y0, night);
+  else if (spot.scenery === 'oxbow') drawDrownedTrees(ctx, state, y0, night);
   else drawTrenchRocks(ctx, state, y0, night);
 }
 
@@ -151,6 +152,54 @@ function drawKelpForest(ctx, state, y0, night) {
     ctx.beginPath();
     ctx.ellipse(360 + i * 110, y0 + 10, 26, 12, 0, Math.PI, 0);
     ctx.fill();
+  }
+}
+
+/** The oxbow floor: drowned tree trunks leaning out of the silt, their roots, and sunken leaves. */
+function drawDrownedTrees(ctx, state, y0, night) {
+  const wood = mixColour('#3a2c1a', '#050403', night * 0.6);
+  ctx.fillStyle = wood;
+  ctx.strokeStyle = wood;
+  for (const [x, lean, tall, w] of [[60, 0.18, 340, 34], [250, -0.12, 300, 26], [760, 0.3, 200, 22], [1040, -0.22, 260, 30]]) {
+    ctx.save();
+    ctx.translate(x, y0 + 8);
+    ctx.rotate(lean);
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, 0);
+    ctx.lineTo(-w * 0.32, -tall);
+    ctx.lineTo(w * 0.32, -tall);
+    ctx.lineTo(w / 2, 0);
+    ctx.fill();
+    // Broken branch stubs.
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(0, -tall * 0.55);
+    ctx.lineTo(w * 1.4, -tall * 0.68);
+    ctx.moveTo(0, -tall * 0.78);
+    ctx.lineTo(-w * 1.2, -tall * 0.9);
+    ctx.stroke();
+    ctx.restore();
+    // Roots spreading over the silt.
+    ctx.lineWidth = 4;
+    for (let r = -2; r <= 2; r += 1) {
+      ctx.beginPath();
+      ctx.moveTo(x, y0 + 4);
+      ctx.quadraticCurveTo(x + r * 22, y0 - 10, x + r * 42, y0 + 10);
+      ctx.stroke();
+    }
+  }
+  // Slow drifting leaves and silt.
+  ctx.fillStyle = mixColour('#7a5a2a', '#0a0805', night * 0.6);
+  for (let i = 0; i < 18; i += 1) {
+    const x = (i * 83 + state.time * (3 + (i % 3))) % VIEW.width;
+    const y = WATERLINE + 40 + ((i * 131) % 300) + Math.sin(state.time * 0.7 + i) * 5;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(state.time * 0.4 + i);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 5, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 }
 

@@ -5,6 +5,7 @@ import { SPECIES_BY_ID, lengthFor } from './species.js';
 import { SPOT_BY_ID } from './spots.js';
 import { DAY } from './config.js';
 import { saveGame } from './state.js';
+import { rollWeather } from './weather.js';
 
 /** Market price of a fish: its weight at the species' price, with a premium for a fish near its top weight. */
 export function priceOf(species, kg) {
@@ -91,6 +92,7 @@ export function startNextDay(state) {
   state.day += 1;
   state.lifetime.days += 1;
   state.minute = DAY.start;
+  state.weather = rollWeather(state.seed, state.day);
   saveGame(state);
 }
 
