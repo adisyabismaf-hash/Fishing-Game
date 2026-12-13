@@ -1,0 +1,10 @@
+# local build output and anything secret: never commit these
+out/
+node_modules/
+*.keypair.json
+*keypair*.json
+wallet.json
+.makefun/credentials
+.makefun/pending-connect.json
+transcripts*.tar.gz
+*.tar.gz
