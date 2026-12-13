@@ -184,9 +184,10 @@ export function drawShop(ctx, state) {
   ctx.fillStyle = '#2b2116';
   ctx.font = `bold 34px ${SERIF}`;
   ctx.fillText('Gull & Gaff Tackle', L.x + 30, L.y + 56);
+  const shopTitleEnd = L.x + 30 + ctx.measureText('Gull & Gaff Tackle').width;
   ctx.font = `italic 15px ${SERIF}`;
   ctx.fillStyle = '#6b5a3e';
-  ctx.fillText('dockside, since the old pier burned', L.x + 330, L.y + 54);
+  ctx.fillText('dockside, since the old pier burned', shopTitleEnd + 18, L.y + 54);
   ctx.fillStyle = '#b8452f';
   ctx.font = `bold 15px ${FONT}`;
   ctx.fillText('ESC ✕', L.close.x + 2, L.close.y + 22);
@@ -326,9 +327,10 @@ export function drawJournal(ctx, state) {
   ctx.fillStyle = '#2b2116';
   ctx.font = `bold 32px ${SERIF}`;
   ctx.fillText("The Angler's Journal", x + 30, y + 52);
+  const journalTitleEnd = x + 30 + ctx.measureText("The Angler's Journal").width;
   ctx.font = `15px ${FONT}`;
   ctx.fillStyle = '#6b5a3e';
-  ctx.fillText(`${speciesFound(state)} of ${SPECIES.length} species found · ${state.lifetime.catches} fish landed · ${state.lifetime.coins} coins earned`, x + 380, y + 50);
+  ctx.fillText(`${speciesFound(state)} of ${SPECIES.length} species found · ${state.lifetime.catches} fish landed · ${state.lifetime.coins} coins earned`, Math.max(x + 380, journalTitleEnd + 24), y + 50);
   SPECIES.forEach((s, i) => {
     const col = i % 4;
     const row = Math.floor(i / 4);
