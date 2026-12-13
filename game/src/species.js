@@ -261,6 +261,38 @@ export const SPECIES = [
     fight: { pull: 1.4, stamina: 20, runChance: 0.6, speed: 105 },
     look: { shape: 'arapaima', back: '#4a5340', belly: '#c9b98a', fin: '#a8352a', pattern: 'scales', patternColor: '#b8452f', size: 176 },
   },
+  {
+    id: 'sevengill',
+    name: 'Sevengill Shark',
+    size: 'big',
+    aggressive: true,
+    note: 'A trench shark with seven gill slits. Its teeth part any line but wire.',
+    spots: ['trench'],
+    hours: [[H(5), H(7)], [H(17), H(23)]],
+    depth: [0.3, 1],
+    lures: { crumb: 0, spinner: 0.15, jig: 0.2, glow: 0.3 },
+    weight: [18, 58],
+    pricePerKg: 12,
+    rarity: 0.7,
+    fight: { pull: 1.35, stamina: 18, runChance: 0.6, speed: 150, bitesLine: true },
+    look: { shape: 'shark', back: '#5d6670', belly: '#d9dde0', fin: '#4a525b', pattern: 'freckles', patternColor: '#3c434b', size: 170 },
+  },
+  {
+    id: 'conger',
+    name: 'Giant Conger',
+    size: 'big',
+    aggressive: true,
+    note: 'A sea eel thick as an arm, out of its rock hole after dark.',
+    spots: ['trench'],
+    hours: [[H(19), H(23)]],
+    depth: [0.7, 1],
+    lures: { crumb: 0.1, spinner: 0, jig: 0.25, glow: 0.2 },
+    weight: [8, 40],
+    pricePerKg: 15,
+    rarity: 1,
+    fight: { pull: 1.2, stamina: 14, runChance: 0.45, speed: 95 },
+    look: { shape: 'eel', back: '#4a4a40', belly: '#a8a690', fin: '#3a3a30', pattern: 'none', patternColor: '#3a3a30', size: 190 },
+  },
 ];
 
 export const SPECIES_BY_ID = Object.fromEntries(SPECIES.map((s) => [s.id, s]));
@@ -305,6 +337,6 @@ export function lureAppeal(species, lureKind) {
 
 /** A fish's length in centimetres from its weight, by its body shape. */
 export function lengthFor(species, kg) {
-  const k = { eel: 58, ribbon: 62, pike: 44, ray: 30, bream: 30, grouper: 34, cod: 38, gar: 52, arapaima: 50, piranha: 26 }[species.look.shape] ?? 36;
+  const k = { shark: 46, eel: 58, ribbon: 62, pike: 44, ray: 30, bream: 30, grouper: 34, cod: 38, gar: 52, arapaima: 50, piranha: 26 }[species.look.shape] ?? 36;
   return Math.round(k * Math.cbrt(kg) + 6);
 }

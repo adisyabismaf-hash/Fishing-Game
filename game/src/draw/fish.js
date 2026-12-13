@@ -2,7 +2,7 @@
 // pike, wrasse, mackerel, grouper, cod, ribbon, eel, ray, gar, arapaima, piranha), shaded back to belly, with its fins, its
 // markings, an eye and a tail that beats with the swim phase. Drawn facing right, then mirrored.
 
-const ASPECT = { perch: 0.38, bream: 0.56, pike: 0.2, wrasse: 0.36, mackerel: 0.24, grouper: 0.42, cod: 0.3, ribbon: 0.11, eel: 0.1, ray: 0.7, gar: 0.13, arapaima: 0.2, piranha: 0.62 };
+const ASPECT = { perch: 0.38, bream: 0.56, pike: 0.2, wrasse: 0.36, mackerel: 0.24, grouper: 0.42, cod: 0.3, ribbon: 0.11, eel: 0.1, ray: 0.7, gar: 0.13, arapaima: 0.2, piranha: 0.62, shark: 0.22 };
 
 /** On-screen length in pixels for a fish of `kg`, from its species' size and weight range. */
 export function fishLength(species, kg, zoom = 1) {
@@ -34,7 +34,7 @@ export function drawFish(ctx, species, kg, x, y, facing, phase, opts = {}) {
 function bodyPath(ctx, shape, L, H) {
   const nose = L * 0.5;
   const tailBase = -L * 0.36;
-  const snout = shape === 'pike' || shape === 'gar' ? 0.06 : shape === 'grouper' || shape === 'piranha' ? 0.18 : 0.1;
+  const snout = shape === 'shark' ? -0.08 : shape === 'pike' || shape === 'gar' ? 0.06 : shape === 'grouper' || shape === 'piranha' ? 0.18 : 0.1;
   ctx.beginPath();
   ctx.moveTo(nose, H * snout);
   ctx.bezierCurveTo(nose - L * 0.06, -H * 0.42, L * 0.12, -H * 0.62, -L * 0.08, -H * 0.5);
@@ -57,10 +57,19 @@ function drawBodied(ctx, look, L, H, phase) {
   ctx.beginPath();
   const span = look.shape === 'ribbon' ? H * 1.4 : H * 0.62;
   const len = look.shape === 'ribbon' ? L * 0.08 : L * 0.2;
-  ctx.moveTo(2, 0);
-  ctx.quadraticCurveTo(-len * 0.6, -span * 0.3, -len, -span);
-  ctx.quadraticCurveTo(-len * 0.62, 0, -len, span);
-  ctx.quadraticCurveTo(-len * 0.6, span * 0.3, 2, 0);
+  if (look.shape === 'shark') {
+    // Long upper lobe, short lower one.
+    ctx.moveTo(4, -H * 0.12);
+    ctx.quadraticCurveTo(-L * 0.12, -H * 0.5, -L * 0.24, -H * 1.05);
+    ctx.quadraticCurveTo(-L * 0.16, -H * 0.2, -L * 0.1, H * 0.12);
+    ctx.lineTo(-L * 0.13, H * 0.55);
+    ctx.quadraticCurveTo(-L * 0.04, H * 0.2, 4, H * 0.1);
+  } else {
+    ctx.moveTo(2, 0);
+    ctx.quadraticCurveTo(-len * 0.6, -span * 0.3, -len, -span);
+    ctx.quadraticCurveTo(-len * 0.62, 0, -len, span);
+    ctx.quadraticCurveTo(-len * 0.6, span * 0.3, 2, 0);
+  }
   ctx.fill();
   ctx.restore();
 
@@ -71,6 +80,19 @@ function drawBodied(ctx, look, L, H, phase) {
   ctx.fillStyle = look.fin;
   ctx.beginPath();
   const dorsalH = look.shape === 'perch' || look.shape === 'grouper' ? H * 0.42 : H * 0.28;
+  if (look.shape === 'shark') {
+    // Tall triangular dorsal and a long pectoral, the shark outline.
+    ctx.moveTo(L * 0.1, -H * 0.46);
+    ctx.quadraticCurveTo(L * 0.02, -H * 1.1, -L * 0.06, -H * 1.25);
+    ctx.quadraticCurveTo(-L * 0.06, -H * 0.8, -L * 0.1, -H * 0.42);
+    ctx.closePath();
+    ctx.moveTo(L * 0.2, H * 0.4);
+    ctx.quadraticCurveTo(L * 0.08, H * 0.9, -L * 0.02, H * 1.05);
+    ctx.quadraticCurveTo(L * 0.06, H * 0.6, L * 0.06, H * 0.42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+  }
   ctx.moveTo(L * 0.16, -H * 0.5);
   ctx.quadraticCurveTo(L * 0.02, -H * 0.5 - dorsalH * 1.1, -L * 0.2, -H * 0.42 - dorsalH * 0.3);
   ctx.lineTo(-L * 0.24, -H * 0.36);
@@ -116,6 +138,18 @@ function drawBodied(ctx, look, L, H, phase) {
     ctx.fillStyle = red;
     ctx.fillRect(-L * 0.5, -H, L * 0.45, H * 2);
   }
+  if (look.shape === 'shark') {
+    // Seven gill slits behind the eye.
+    ctx.strokeStyle = 'rgba(30,34,40,0.55)';
+    ctx.lineWidth = Math.max(1, H * 0.035);
+    for (let i = 0; i < 7; i += 1) {
+      const gx = L * 0.3 - i * L * 0.022;
+      ctx.beginPath();
+      ctx.moveTo(gx, -H * 0.18);
+      ctx.quadraticCurveTo(gx - L * 0.012, 0, gx, H * 0.18);
+      ctx.stroke();
+    }
+  }
   // A soft sheen along the flank.
   const sheen = ctx.createLinearGradient(0, -H * 0.4, 0, H * 0.1);
   sheen.addColorStop(0, 'rgba(255,255,255,0)');
@@ -133,9 +167,11 @@ function drawBodied(ctx, look, L, H, phase) {
 
   // Gill line, pectoral fin, mouth and eye.
   ctx.strokeStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath();
-  ctx.arc(L * 0.3, 0, H * 0.34, -1.1, 1.1);
-  ctx.stroke();
+  if (look.shape !== 'shark') {
+    ctx.beginPath();
+    ctx.arc(L * 0.3, 0, H * 0.34, -1.1, 1.1);
+    ctx.stroke();
+  }
   ctx.fillStyle = look.fin;
   ctx.globalAlpha *= 0.85;
   ctx.beginPath();
@@ -325,6 +361,17 @@ function drawEel(ctx, look, L, H, phase) {
   grad.addColorStop(1, look.belly);
   ctx.fillStyle = grad;
   ctx.fill();
+  // A rounded snout instead of a cut-off end, with a mouth line.
+  const headW = points[0][2];
+  ctx.beginPath();
+  ctx.ellipse(L * 0.5, 0, headW * 0.9, headW, 0, -Math.PI / 2, Math.PI / 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+  ctx.lineWidth = Math.max(1, H * 0.06);
+  ctx.beginPath();
+  ctx.moveTo(L * 0.5 + headW * 0.8, H * 0.12);
+  ctx.lineTo(L * 0.4, H * 0.18);
+  ctx.stroke();
   ctx.fillStyle = '#d9d2ff';
   ctx.beginPath();
   ctx.arc(L * 0.44, -H * 0.15, Math.max(1.8, H * 0.18), 0, Math.PI * 2);

@@ -35,6 +35,8 @@ export function createState(seed = 1) {
     travel: null,
     shopCursor: 0,
     shopTab: 'rod',
+    bagTab: 'rod',
+    bagCursor: 0,
     time: 0,
     mouse: { x: 640, y: 360 },
     lastDay: null,

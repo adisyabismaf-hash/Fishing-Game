@@ -6,11 +6,14 @@ import { VIEW } from '../config.js';
 import { SPECIES, SPECIES_BY_ID } from '../species.js';
 import { SPOT_BY_ID } from '../spots.js';
 import { SHELVES, SHELF_NAMES, shelfRows } from '../shop.js';
+import { BAG_TABS, BAG_NAMES, bagRows } from '../inventory.js';
+import { LURES, gearItem } from '../gear.js';
+import { conditionOf, baitCount } from '../state.js';
 import { daySummary, unsoldValue, speciesFound } from '../ledger.js';
 import { clockLabel } from '../clock.js';
 import { rollWeather, weatherTip } from '../weather.js';
 import { drawFish, fishLength } from './fish.js';
-import { panel, coin, FONT, SERIF } from './hud.js';
+import { panel, coin, fitText, FONT, SERIF } from './hud.js';
 
 function dim(ctx, alpha = 0.55) {
   ctx.fillStyle = `rgba(5, 8, 16, ${alpha})`;
@@ -79,10 +82,10 @@ export function drawCatchCardPanel(ctx, state) {
   ctx.fillText(`LANDED · ${clockLabel(card.minute)} · ${SPOT_BY_ID[card.spotId].name.toUpperCase()}`, x + 28, y + 38);
   ctx.fillStyle = '#2b2116';
   ctx.font = `bold 34px ${SERIF}`;
-  ctx.fillText(species.name, x + 28, y + 78);
+  fitText(ctx, species.name, x + 28, y + 78, w - 56);
   ctx.font = `italic 15px ${SERIF}`;
   ctx.fillStyle = '#5a4a32';
-  ctx.fillText(species.note, x + 28, y + 102);
+  fitText(ctx, species.note, x + 28, y + 102, w - 56);
 
   // The spring scale: a hook, a spring stretched by the weight and a dial needle.
   const sx = x + 170;
@@ -143,7 +146,7 @@ export function drawCatchCardPanel(ctx, state) {
   });
   if (card.isNew || card.isRecord) {
     ctx.save();
-    ctx.translate(x + w - 92, y + 62);
+    ctx.translate(x + w - 120, y + h - 110);
     ctx.rotate(-0.18);
     ctx.strokeStyle = '#b8452f';
     ctx.fillStyle = '#b8452f';
@@ -182,6 +185,51 @@ export function shopLayout(state) {
 
 const TONES = { good: '#3a7d4f', info: '#3a5d5c', muted: '#8a7a5e', bad: '#b8452f' };
 
+/** One list of shop-shaped rows: icon, name and note on the left, price or status on the right. */
+function drawRows(ctx, state, rows, boxes, cursor) {
+  rows.forEach((row, i) => {
+    const r = boxes[i];
+    const selected = i === cursor;
+    const compact = r.h < 64;
+    ctx.fillStyle = selected ? 'rgba(58, 93, 92, 0.18)' : 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.roundRect(r.x, r.y, r.w, r.h, 8);
+    ctx.fill();
+    if (selected) {
+      ctx.strokeStyle = '#3a5d5c';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    drawGearIcon(ctx, row.icon.slot, row.icon.item, r.x + 42, r.y + r.h / 2, compact ? 0.8 : 1);
+    ctx.fillStyle = '#2b2116';
+    ctx.font = `bold ${compact ? 17 : 20}px ${SERIF}`;
+    fitText(ctx, row.name, r.x + 88, r.y + r.h * 0.44, r.w - 290);
+    ctx.fillStyle = '#5a4a32';
+    ctx.font = `${compact ? 13 : 14}px ${FONT}`;
+    fitText(ctx, row.note, r.x + 88, r.y + r.h * 0.44 + (compact ? 19 : 23), r.w - 290);
+    ctx.textAlign = 'right';
+    const rx = r.x + r.w - 18;
+    const mid = r.y + r.h / 2 + (row.right.sub ? -4 : 6);
+    if (row.right.price != null) {
+      const price = String(row.right.price);
+      ctx.fillStyle = state.coins >= row.right.price ? '#2b2116' : '#b8452f';
+      ctx.font = `bold 22px ${SERIF}`;
+      ctx.fillText(price, rx, mid + 2);
+      coin(ctx, rx - 12 - ctx.measureText(price).width, mid - 6, 8);
+    } else {
+      ctx.fillStyle = TONES[row.right.tone] ?? TONES.info;
+      ctx.font = `bold 14px ${FONT}`;
+      fitText(ctx, row.right.text, rx, mid, 160);
+    }
+    if (row.right.sub) {
+      ctx.fillStyle = '#7a6a4e';
+      ctx.font = `12px ${FONT}`;
+      fitText(ctx, row.right.sub, rx, mid + 18, 170);
+    }
+    ctx.textAlign = 'left';
+  });
+}
+
 export function drawShop(ctx, state) {
   const L = shopLayout(state);
   dim(ctx, 0.5);
@@ -210,48 +258,7 @@ export function drawShop(ctx, state) {
     ctx.textAlign = 'left';
   });
 
-  const rows = shelfRows(state);
-  rows.forEach((row, i) => {
-    const r = L.items[i];
-    const selected = i === state.shopCursor;
-    const compact = r.h < 64;
-    ctx.fillStyle = selected ? 'rgba(58, 93, 92, 0.18)' : 'rgba(255,255,255,0.35)';
-    ctx.beginPath();
-    ctx.roundRect(r.x, r.y, r.w, r.h, 8);
-    ctx.fill();
-    if (selected) {
-      ctx.strokeStyle = '#3a5d5c';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-    drawGearIcon(ctx, row.icon.slot, row.icon.item, r.x + 42, r.y + r.h / 2, compact ? 0.8 : 1);
-    ctx.fillStyle = '#2b2116';
-    ctx.font = `bold ${compact ? 17 : 20}px ${SERIF}`;
-    ctx.fillText(row.name, r.x + 88, r.y + r.h * 0.44);
-    ctx.fillStyle = '#5a4a32';
-    ctx.font = `${compact ? 13 : 14}px ${FONT}`;
-    ctx.fillText(row.note, r.x + 88, r.y + r.h * 0.44 + (compact ? 19 : 23));
-    ctx.textAlign = 'right';
-    const rx = r.x + r.w - 18;
-    const mid = r.y + r.h / 2 + (row.right.sub ? -4 : 6);
-    if (row.right.price != null) {
-      const price = String(row.right.price);
-      ctx.fillStyle = state.coins >= row.right.price ? '#2b2116' : '#b8452f';
-      ctx.font = `bold 22px ${SERIF}`;
-      ctx.fillText(price, rx, mid + 2);
-      coin(ctx, rx - 12 - ctx.measureText(price).width, mid - 6, 8);
-    } else {
-      ctx.fillStyle = TONES[row.right.tone] ?? TONES.info;
-      ctx.font = `bold 14px ${FONT}`;
-      ctx.fillText(row.right.text, rx, mid);
-    }
-    if (row.right.sub) {
-      ctx.fillStyle = '#7a6a4e';
-      ctx.font = `12px ${FONT}`;
-      ctx.fillText(row.right.sub, rx, mid + 18);
-    }
-    ctx.textAlign = 'left';
-  });
+  drawRows(ctx, state, shelfRows(state), L.items, state.shopCursor);
 
   // The creel counter on the right.
   const cx = L.x + 680;
@@ -263,7 +270,7 @@ export function drawShop(ctx, state) {
   unsold.slice(-8).forEach((c, i) => {
     const s = SPECIES_BY_ID[c.speciesId];
     ctx.fillStyle = '#3d3020';
-    ctx.fillText(`${s.name}  ${c.kg.toFixed(2)} kg`, cx, L.y + 146 + i * 30);
+    fitText(ctx, `${s.name}  ${c.kg.toFixed(2)} kg`, cx, L.y + 146 + i * 30, 218);
     ctx.textAlign = 'right';
     ctx.fillText(String(c.value), cx + 260, L.y + 146 + i * 30);
     ctx.textAlign = 'left';
@@ -278,17 +285,18 @@ export function drawShop(ctx, state) {
   ctx.fill();
   ctx.fillStyle = '#fff4dc';
   ctx.font = `bold 17px ${FONT}`;
-  ctx.fillText(`Sell creel (E) for ${unsoldValue(state)}`, L.sell.x + 18, L.sell.y + 30);
+  fitText(ctx, `Sell creel (E) for ${unsoldValue(state)}`, L.sell.x + 18, L.sell.y + 30, L.sell.w - 36);
   ctx.fillStyle = '#2b2116';
   ctx.font = `bold 18px ${FONT}`;
+  const purseW = ctx.measureText('Purse').width;
   ctx.fillText('Purse', cx, L.y + 520);
-  coin(ctx, cx + 70, L.y + 514, 9);
+  coin(ctx, cx + purseW + 16, L.y + 514, 9);
   ctx.font = `bold 24px ${SERIF}`;
-  ctx.fillText(String(state.coins), cx + 86, L.y + 522);
+  ctx.fillText(String(state.coins), cx + purseW + 32, L.y + 522);
   ctx.fillStyle = '#6b5a3e';
   ctx.font = `13px ${FONT}`;
   const tip = state.shopTab === 'bait' ? ' · small fish: pellets · medium: crickets, shrimp, live fish · giants: meat or cut fish' : '';
-  ctx.fillText(`◀ ▶ shelf · ▲ ▼ pick · ENTER buy or use · click works too${tip}`, L.x + 30, L.y + L.h - 24);
+  fitText(ctx, `◀ ▶ shelf · ▲ ▼ pick · ENTER buy or use · click works too${tip}`, L.x + 30, L.y + L.h - 24, L.w - 60);
 }
 
 function drawGearIcon(ctx, slot, item, x, y, scale = 1) {
@@ -425,33 +433,39 @@ export function drawJournal(ctx, state) {
   const journalTitleEnd = x + 30 + ctx.measureText("The Angler's Journal").width;
   ctx.font = `15px ${FONT}`;
   ctx.fillStyle = '#6b5a3e';
-  ctx.fillText(`${speciesFound(state)} of ${SPECIES.length} species found · ${state.lifetime.catches} fish landed · ${state.lifetime.coins} coins earned`, Math.max(x + 380, journalTitleEnd + 24), y + 50);
+  const subX = Math.max(x + 380, journalTitleEnd + 24);
+  fitText(ctx, `${speciesFound(state)} of ${SPECIES.length} species found · ${state.lifetime.catches} fish landed · ${state.lifetime.coins} coins earned`, subX, y + 50, x + w - 30 - subX);
   SPECIES.forEach((s, i) => {
-    const col = i % 4;
-    const row = Math.floor(i / 4);
-    const cx = x + 30 + col * 262;
-    const cy = y + 76 + row * 134;
+    // Six cards a row, three rows: room for all eighteen species.
+    const col = i % 6;
+    const row = Math.floor(i / 6);
+    const cw = 166;
+    const ch = 168;
+    const cx = x + 30 + col * (cw + 8);
+    const cy = y + 76 + row * (ch + 10);
     const entry = state.journal[s.id];
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     ctx.beginPath();
-    ctx.roundRect(cx, cy, 250, 126, 8);
+    ctx.roundRect(cx, cy, cw, ch, 8);
     ctx.fill();
     if (entry) {
-      drawFish(ctx, s, entry.bestKg, cx + 125, cy + 44, 1, 0.6, { zoom: Math.min(1.4, 104 / fishLength(s, entry.bestKg)) });
+      drawFish(ctx, s, entry.bestKg, cx + cw / 2, cy + 52, 1, 0.6, { zoom: Math.min(1.4, 108 / fishLength(s, entry.bestKg)) });
     } else {
       ctx.globalAlpha = 0.9;
-      drawFish(ctx, { ...s, look: { ...s.look, back: '#4a4436', belly: '#4a4436', fin: '#4a4436', patternColor: '#4a4436', pattern: 'none' } }, s.weight[0], cx + 125, cy + 44, 1, 0.6, { zoom: Math.min(1.4, 96 / fishLength(s, s.weight[0])) });
+      drawFish(ctx, { ...s, look: { ...s.look, back: '#4a4436', belly: '#4a4436', fin: '#4a4436', patternColor: '#4a4436', pattern: 'none' } }, s.weight[0], cx + cw / 2, cy + 52, 1, 0.6, { zoom: Math.min(1.4, 104 / fishLength(s, s.weight[0])) });
       ctx.globalAlpha = 1;
     }
     ctx.fillStyle = '#2b2116';
     ctx.font = `bold 15px ${SERIF}`;
-    ctx.fillText(entry ? s.name : '???', cx + 12, cy + 88);
+    fitText(ctx, entry ? s.name : '???', cx + 10, cy + 112, cw - 20);
     ctx.fillStyle = '#6b5a3e';
     ctx.font = `12px ${FONT}`;
     const where = s.spots.map((id) => SPOT_BY_ID[id].name.split(' ')[0]).join(', ');
-    const when = s.hours.map(([a, b]) => `${clockLabel(a)}–${clockLabel(b)}`).join(', ');
-    ctx.fillText(entry ? `${entry.count} caught · best ${entry.bestKg.toFixed(2)} kg` : `Seen around ${where}`, cx + 12, cy + 105);
-    ctx.fillText(entry ? `${where} · ${when}` : `Feeds ${when}`, cx + 12, cy + 119);
+    // Short clock: whole hours lose their ':00' so two feeding windows fit one card line.
+    const short = (m) => clockLabel(m).replace(':00', '');
+    const when = s.hours.map(([a, b]) => `${short(a)}–${short(b)}`).join(', ');
+    const lines = entry ? [`${entry.count} caught · best ${entry.bestKg.toFixed(2)} kg`, where, `Feeds ${when}`] : [`Seen around ${where}`, `Feeds ${when}`];
+    lines.forEach((line, k) => fitText(ctx, line, cx + 10, cy + 130 + k * 15, cw - 20));
   });
 }
 
@@ -471,7 +485,7 @@ export function drawLedger(ctx, state) {
   ctx.fillText(`Tide Ledger · Day ${sum.day}`, L.x + 36, L.y + 60);
   ctx.font = `italic 15px ${SERIF}`;
   ctx.fillStyle = '#6b5a3e';
-  ctx.fillText(sum.spots.length ? `Fished ${sum.spots.join(', ')}` : 'An empty day on the water', L.x + 36, L.y + 86);
+  fitText(ctx, sum.spots.length ? `Fished ${sum.spots.join(', ')}` : 'An empty day on the water', L.x + 36, L.y + 86, L.w - 72);
 
   const tx = L.x + 36;
   let ty = L.y + 128;
@@ -493,7 +507,7 @@ export function drawLedger(ctx, state) {
     drawFish(ctx, row.species, row.species.weight[0], tx + 24, ty - 6, 1, 0.5, { zoom: Math.min(0.9, 44 / fishLength(row.species, row.species.weight[0])) });
     ctx.fillStyle = '#2b2116';
     ctx.font = `17px ${SERIF}`;
-    ctx.fillText(row.species.name, tx + 62, ty);
+    fitText(ctx, row.species.name, tx + 62, ty, 256);
     ctx.font = `16px ${FONT}`;
     ctx.fillText(`× ${row.count}`, tx + 330, ty);
     ctx.fillText(`${row.kg.toFixed(2)} kg`, tx + 440, ty);
@@ -514,7 +528,7 @@ export function drawLedger(ctx, state) {
   if (sum.best) {
     ctx.font = `14px ${FONT}`;
     ctx.fillStyle = '#6b5a3e';
-    ctx.fillText(`Best: ${SPECIES_BY_ID[sum.best.speciesId].name}, ${sum.best.kg.toFixed(2)} kg at ${clockLabel(sum.best.minute)}`, tx, L.y + 540);
+    fitText(ctx, `Best: ${SPECIES_BY_ID[sum.best.speciesId].name}, ${sum.best.kg.toFixed(2)} kg at ${clockLabel(sum.best.minute)}`, tx, L.y + 540, 440);
   }
   ctx.textAlign = 'right';
   ctx.fillStyle = '#8a6d3b';
@@ -533,12 +547,12 @@ export function drawLedger(ctx, state) {
   ctx.fill();
   ctx.fillStyle = '#fff4dc';
   ctx.font = `bold 17px ${FONT}`;
-  ctx.fillText('Sell & sleep (ENTER) ▶', L.next.x + 26, L.next.y + 29);
+  fitText(ctx, 'Sell & sleep (ENTER) ▶', L.next.x + 22, L.next.y + 29, L.next.w - 40);
   ctx.fillStyle = '#6b5a3e';
   ctx.font = `13px ${FONT}`;
-  ctx.fillText(`Purse ${state.coins} + ${unsoldValue(state)} from the market`, tx, L.y + 588);
+  fitText(ctx, `Purse ${state.coins} + ${unsoldValue(state)} from the market`, tx, L.y + 588, 460);
   const tomorrow = rollWeather(state.seed, state.day + 1);
-  ctx.fillText(`Tomorrow: ${weatherTip(tomorrow, state.day + 1)}`, tx, L.y + 606);
+  fitText(ctx, `Tomorrow: ${weatherTip(tomorrow, state.day + 1)}`, tx, L.y + 606, 460);
 }
 
 export function drawTravelFade(ctx, state) {
@@ -557,3 +571,107 @@ export function drawTravelFade(ctx, state) {
 }
 
 export { panel };
+
+// ---- the tackle bag ----
+
+export function bagLayout(state) {
+  const x = 150;
+  const y = 70;
+  const rows = bagRows(state);
+  const step = Math.min(78, Math.floor(392 / Math.max(1, rows.length)));
+  const tabs = BAG_TABS.map((_, i) => ({ x: x + 30 + i * 124, y: y + 82, w: 118, h: 34 }));
+  const items = rows.map((_, i) => ({ x: x + 30, y: y + 128 + i * step, w: 610, h: step - 6 }));
+  return { x, y, w: 980, h: 560, tabs, items, close: { x: x + 900, y: y + 24, w: 52, h: 34 } };
+}
+
+export function drawBag(ctx, state) {
+  const L = bagLayout(state);
+  dim(ctx, 0.5);
+  paper(ctx, L.x, L.y, L.w, L.h);
+  ctx.fillStyle = '#2b2116';
+  ctx.font = `bold 34px ${SERIF}`;
+  ctx.fillText('Tackle Bag', L.x + 30, L.y + 56);
+  const titleEnd = L.x + 30 + ctx.measureText('Tackle Bag').width;
+  ctx.font = `italic 15px ${SERIF}`;
+  ctx.fillStyle = '#6b5a3e';
+  fitText(ctx, 'what you carry, and what is on the line', titleEnd + 18, L.y + 54, L.close.x - titleEnd - 40);
+  ctx.fillStyle = '#b8452f';
+  ctx.font = `bold 15px ${FONT}`;
+  ctx.fillText('ESC ✕', L.close.x + 2, L.close.y + 22);
+
+  L.tabs.forEach((tab, i) => {
+    const on = BAG_TABS[i] === state.bagTab;
+    ctx.fillStyle = on ? '#3a5d5c' : '#d8c9a4';
+    ctx.beginPath();
+    ctx.roundRect(tab.x, tab.y, tab.w, tab.h, 8);
+    ctx.fill();
+    ctx.fillStyle = on ? '#fff4dc' : '#5a4a32';
+    ctx.font = `bold 15px ${FONT}`;
+    ctx.textAlign = 'center';
+    fitText(ctx, BAG_NAMES[BAG_TABS[i]], tab.x + tab.w / 2, tab.y + 23, tab.w - 12);
+    ctx.textAlign = 'left';
+  });
+
+  const rows = bagRows(state);
+  drawRows(ctx, state, rows, L.items, state.bagCursor);
+  if (rows.length === 0) {
+    ctx.fillStyle = '#7a6a4e';
+    ctx.font = `15px ${FONT}`;
+    ctx.fillText('Nothing here yet. The shop (B) sells more.', L.x + 40, L.y + 160);
+  }
+
+  // What is rigged right now, on the right.
+  const cx = L.x + 680;
+  const cw = 270;
+  ctx.fillStyle = '#2b2116';
+  ctx.font = `bold 22px ${SERIF}`;
+  ctx.fillText('Rigged now', cx, L.y + 112);
+  const rod = gearItem('rod', state.equipped.rod);
+  const line = gearItem('line', state.equipped.line);
+  const lure = gearItem('lure', state.equipped.lure);
+  const rigged = [
+    ['Rod', rod.name, conditionOf(state, 'rod', rod.id)],
+    ['Line', line.name, conditionOf(state, 'line', line.id)],
+    ['Hook', lure.name, null],
+  ];
+  rigged.forEach(([label, name, c], i) => {
+    const ry = L.y + 150 + i * 58;
+    ctx.fillStyle = '#7a6a4e';
+    ctx.font = `12px ${FONT}`;
+    ctx.fillText(label.toUpperCase(), cx, ry);
+    ctx.fillStyle = '#2b2116';
+    ctx.font = `bold 16px ${SERIF}`;
+    fitText(ctx, name, cx, ry + 20, cw);
+    const sub = c == null ? (lure.bait ? `${baitCount(state, lure.id)} left` : 'never runs out') : c <= 0 ? 'BROKEN' : `${Math.round(c * 100)}%`;
+    if (c != null) {
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillRect(cx, ry + 28, 180, 6);
+      ctx.fillStyle = c <= 0 ? '#b8452f' : c < 0.4 ? '#c98a2b' : '#3a7d4f';
+      ctx.fillRect(cx, ry + 28, 180 * Math.max(0, c), 6);
+    }
+    ctx.fillStyle = c != null && c <= 0 ? '#b8452f' : '#5a4a32';
+    ctx.font = `13px ${FONT}`;
+    ctx.textAlign = 'right';
+    fitText(ctx, sub, cx + cw, ry, 80);
+    ctx.textAlign = 'left';
+  });
+
+  // Every bait on hand, at a glance.
+  ctx.fillStyle = '#2b2116';
+  ctx.font = `bold 18px ${SERIF}`;
+  ctx.fillText('Bait on hand', cx, L.y + 340);
+  const baits = LURES.filter((l) => l.bait);
+  ctx.font = `13px ${FONT}`;
+  baits.forEach((b, i) => {
+    const by = L.y + 364 + i * 20;
+    const n = baitCount(state, b.id);
+    ctx.fillStyle = n ? '#3d3020' : '#9a8a6e';
+    fitText(ctx, b.name, cx, by, cw - 50);
+    ctx.textAlign = 'right';
+    ctx.fillText(String(n), cx + cw, by);
+    ctx.textAlign = 'left';
+  });
+  ctx.fillStyle = '#7a6a4e';
+  ctx.font = `12px ${FONT}`;
+  fitText(ctx, '←/→ tabs · ↑/↓ pick · ENTER use · I or ESC close', L.x + 30, L.y + L.h - 22, 620);
+}

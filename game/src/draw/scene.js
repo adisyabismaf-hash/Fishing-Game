@@ -8,7 +8,7 @@ import { drawUnderwater, drawSurface, drawDepthGauge } from './water.js';
 import { drawFish } from './fish.js';
 import { drawBoat, drawRodAndLine } from './angler.js';
 import { drawHud } from './hud.js';
-import { drawTitle, drawCatchCardPanel, drawShop, drawJournal, drawLedger, drawTravelFade } from './panels.js';
+import { drawTitle, drawCatchCardPanel, drawShop, drawBag, drawJournal, drawLedger, drawTravelFade } from './panels.js';
 
 export function drawScene(ctx, state) {
   ctx.clearRect(0, 0, VIEW.width, VIEW.height);
@@ -29,6 +29,7 @@ export function drawScene(ctx, state) {
   drawHud(ctx, state);
   if (state.phase === 'landed') drawCatchCardPanel(ctx, state);
   if (state.screen === 'shop') drawShop(ctx, state);
+  if (state.screen === 'bag') drawBag(ctx, state);
   if (state.screen === 'journal') drawJournal(ctx, state);
   if (state.screen === 'ledger') drawLedger(ctx, state);
   drawTravelFade(ctx, state);

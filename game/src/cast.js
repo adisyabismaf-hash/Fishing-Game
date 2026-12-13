@@ -26,8 +26,8 @@ export function castRange(state) {
 export function gearProblem(state) {
   const rod = gearItem('rod', state.equipped.rod);
   const line = gearItem('line', state.equipped.line);
-  if (conditionOf(state, 'rod', rod.id) <= 0) return `The ${rod.name} is broken. Mend it at the shop (B)`;
-  if (conditionOf(state, 'line', line.id) <= 0) return `The ${line.name} is snapped. Respool it at the shop (B)`;
+  if (conditionOf(state, 'rod', rod.id) <= 0) return `The ${rod.name} is broken. Mend it at the shop (B) or swap rods in the bag (I)`;
+  if (conditionOf(state, 'line', line.id) <= 0) return `The ${line.name} is snapped. Respool it at the shop (B) or swap lines in the bag (I)`;
   return null;
 }
 

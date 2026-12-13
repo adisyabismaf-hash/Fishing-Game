@@ -17,6 +17,28 @@ import { weatherLabel, moonName } from '../weather.js';
 export const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
 export const SERIF = 'Georgia, "Times New Roman", serif';
 
+/**
+ * fillText that never runs past `maxWidth`: a line too long for its box is drawn in a smaller size of
+ * the same font. Fonts differ by system (Windows draws Trebuchet and Georgia wider than most), so every
+ * line that sits in a box goes through here. Returns the width drawn.
+ */
+export function fitText(ctx, text, x, y, maxWidth) {
+  const width = ctx.measureText(text).width;
+  if (width <= maxWidth) {
+    ctx.fillText(text, x, y);
+    return width;
+  }
+  const font = ctx.font;
+  const match = font.match(/(\d+(?:\.\d+)?)px/);
+  if (match) {
+    const size = Math.max(8, Math.floor(Number(match[1]) * (maxWidth / width) * 10) / 10);
+    ctx.font = font.replace(match[0], `${size}px`);
+  }
+  ctx.fillText(text, x, y, maxWidth);
+  ctx.font = font;
+  return maxWidth;
+}
+
 export function panel(ctx, x, y, w, h, alpha = 0.72, radius = 10) {
   ctx.fillStyle = `rgba(14, 20, 32, ${alpha})`;
   ctx.beginPath();
@@ -58,13 +80,14 @@ function drawClockCard(ctx, state) {
   panel(ctx, 14, 12, 248, 128);
   ctx.fillStyle = '#ffe9b8';
   ctx.font = `bold 26px ${FONT}`;
+  const timeW = ctx.measureText(clockLabel(state.minute)).width;
   ctx.fillText(clockLabel(state.minute), 28, 44);
   ctx.font = `15px ${FONT}`;
   ctx.fillStyle = '#d8dde6';
-  ctx.fillText(`${partOfDay(state.minute)} · Day ${state.day}`, 110, 42);
+  fitText(ctx, `${partOfDay(state.minute)} · Day ${state.day}`, 38 + timeW, 42, 212 - timeW);
   ctx.fillStyle = '#9fd3c7';
   ctx.font = `13px ${FONT}`;
-  ctx.fillText(`${spot.name} · ${spot.depthMetres} m deep`, 28, 66);
+  fitText(ctx, `${spot.name} · ${spot.depthMetres} m deep`, 28, 66, 222);
 
   // Today's sky and what it does to the fish.
   const w = state.weather;
@@ -73,7 +96,7 @@ function drawClockCard(ctx, state) {
     ctx.fillStyle = w.rain ? '#9fc3ff' : w.moonlit ? '#e8ecff' : '#c9d3df';
     ctx.font = `bold 12px ${FONT}`;
     const tip = w.rain ? 'Rain · hunters out all day' : `${weatherLabel(w)} · ${moonName(state.day)}${w.moonlit ? ' · night bite' : ''}`;
-    ctx.fillText(tip, 52, 88);
+    fitText(ctx, tip, 52, 88, 198);
   }
 
   // Rod, line and what is on the hook, with wear.
@@ -93,7 +116,7 @@ function drawClockCard(ctx, state) {
   part(`Rod ${rc <= 0 ? 'BROKEN' : `${Math.round(rc * 100)}%`}`, tone(rc));
   part(`Line ${lc <= 0 ? 'SNAPPED' : `${Math.round(lc * 100)}%`}`, tone(lc));
   ctx.fillStyle = '#ffe9b8';
-  ctx.fillText(`On the hook: ${lure.bait ? `${lure.name} ×${baitCount(state, lure.id)}` : lure.name}`, 28, 128);
+  fitText(ctx, `On the hook: ${lure.bait ? `${lure.name} ×${baitCount(state, lure.id)}` : lure.name}`, 28, 128, 222);
 }
 
 /** A tiny sun, cloud, rain cloud or moon for the clock card. */
@@ -152,7 +175,10 @@ function drawCatchCard(ctx, state) {
   ctx.fillText(String(catchCount(state)), x + 16, 66);
   ctx.font = `bold 13px ${FONT}`;
   ctx.fillStyle = '#c9d3df';
-  ctx.fillText('fish', x + 22 + ctx.measureText(String(catchCount(state))).width * 2.3, 66);
+  ctx.font = `bold 30px ${FONT}`;
+  const countW = ctx.measureText(String(catchCount(state))).width;
+  ctx.font = `bold 13px ${FONT}`;
+  ctx.fillText('fish', x + 22 + countW, 66);
   coin(ctx, x + 126, 56, 8);
   ctx.fillStyle = '#ffd36b';
   ctx.font = `bold 24px ${FONT}`;
@@ -172,7 +198,7 @@ function drawSpotTabs(ctx, state) {
     panel(ctx, x, 14, 150, 26, here ? 0.85 : 0.45, 13);
     ctx.fillStyle = here ? '#ffe9b8' : '#aab4c2';
     ctx.font = `${here ? 'bold ' : ''}12px ${FONT}`;
-    ctx.fillText(`${spot.key} ${spot.name}`, x + 10, 32);
+    fitText(ctx, `${spot.key} ${spot.name}`, x + 10, 32, 132);
   });
 }
 
@@ -232,10 +258,11 @@ function drawFightPanel(ctx, state) {
   panel(ctx, x, y, w, 108, 0.78);
   ctx.fillStyle = '#ffe9b8';
   ctx.font = `bold 14px ${FONT}`;
+  const onW = ctx.measureText('FISH ON!').width;
   ctx.fillText('FISH ON!', x + 14, y + 22);
   ctx.fillStyle = '#9aa7b8';
   ctx.font = `12px ${FONT}`;
-  ctx.fillText(`${(h.distance / 18).toFixed(1)} m out · ${line.name} holds ${lineHolds(state).toFixed(1)} kg`, x + 92, y + 22);
+  fitText(ctx, `${(h.distance / 18).toFixed(1)} m out · ${line.name} holds ${lineHolds(state).toFixed(1)} kg`, x + 24 + onW, y + 22, w - 38 - onW);
 
   // Tension bar with its safe, risky and snapping zones.
   const bx = x + 14;
@@ -263,7 +290,7 @@ function drawFightPanel(ctx, state) {
   const sy = by + 28;
   ctx.fillStyle = '#9aa7b8';
   ctx.font = `bold 10px ${FONT}`;
-  ctx.fillText('FISH STRENGTH', bx, sy + 9);
+  fitText(ctx, 'FISH STRENGTH', bx, sy + 9, 84);
   ctx.fillStyle = 'rgba(255,255,255,0.1)';
   ctx.fillRect(bx + 92, sy, 140, 10);
   ctx.fillStyle = '#e07a5f';
@@ -271,7 +298,7 @@ function drawFightPanel(ctx, state) {
   // The fish's weight against what the line is rated for.
   const load = h.fish.kg / lineHolds(state);
   ctx.fillStyle = load > 0.8 ? '#ff8a5c' : load > 0.4 ? '#ffd36b' : '#c9d3df';
-  ctx.fillText(load > 0.8 ? 'TOO HEAVY FOR LINE?' : load > 0.4 ? 'HEAVY FISH' : 'LIGHT FISH', bx + 242, sy + 9);
+  fitText(ctx, load > 0.8 ? 'TOO HEAVY FOR LINE?' : load > 0.4 ? 'HEAVY FISH' : 'LIGHT FISH', bx + 240, sy + 9, bw - 240);
 
   // The run: which way it bolts and which way to lean.
   const ry = sy + 26;
@@ -280,18 +307,18 @@ function drawFightPanel(ctx, state) {
     ctx.fillStyle = flash ? '#ff8a5c' : '#ffd36b';
     ctx.font = `bold 13px ${FONT}`;
     const away = h.side > 0;
-    ctx.fillText(away ? 'RUNNING OUT ▶  ease off, lean back ◀ A' : '◀ DIVING UNDER  ease off, lean out D ▶', bx, ry);
+    fitText(ctx, away ? 'RUNNING OUT ▶  ease off, lean back ◀ A' : '◀ DIVING UNDER  ease off, lean out D ▶', bx, ry, bw);
   } else {
     ctx.fillStyle = '#7fe0b0';
     ctx.font = `bold 13px ${FONT}`;
-    ctx.fillText('Tiring... reel it in (hold Space / mouse)', bx, ry);
+    fitText(ctx, 'Tiring... reel it in (hold Space / mouse)', bx, ry, bw);
   }
 }
 
 function drawHints(ctx, state) {
   if (state.screen !== 'fish') return;
   const hints = {
-    idle: 'Hold SPACE or mouse to charge, release to cast · 1-4 travel · B shop · J journal · H head home',
+    idle: 'Hold SPACE or mouse to charge, release to cast · 1-4 travel · B shop · I bag · J journal · H home',
     charging: 'Release to cast · a fuller meter flies farther (better rods reach the far water)',
     flying: '',
     sinking: 'W / S or wheel to raise or drop the lure · watch the float',

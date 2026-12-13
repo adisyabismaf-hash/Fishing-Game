@@ -28,7 +28,7 @@ export const LURES = [
   { id: 'pellet', name: 'Grain Pellets', price: 15, pack: 10, bait: true, kind: 'pellet', sink: 0.5, colour: '#c99a52', note: 'For small fish. Pack of 10.' },
   { id: 'cricket', name: 'Field Crickets', price: 35, pack: 6, bait: true, kind: 'insect', sink: 0.12, colour: '#3f2f1c', note: 'Medium fish rise to them. Pack of 6.' },
   { id: 'shrimp', name: 'Grass Shrimp', price: 50, pack: 6, bait: true, kind: 'shrimp', sink: 0.65, colour: '#f0a88a', note: 'Medium fish, near the floor. Pack of 6.' },
-  { id: 'meat', name: 'Raw Meat Chunk', price: 140, pack: 3, bait: true, kind: 'meat', sink: 0.85, colour: '#b8402f', note: 'For the giants: gar, piranha, arapaima. Pack of 3.' },
+  { id: 'meat', name: 'Raw Meat Chunk', price: 140, pack: 3, bait: true, kind: 'meat', sink: 0.85, colour: '#b8402f', note: 'For the giants: gar, arapaima, shark, conger. Pack of 3.' },
   { id: 'minnow', name: 'Live Minnow', price: 0, bait: true, fromCreel: 'small', give: 2, kind: 'smallfish', sink: 0.45, colour: '#cfd6c8', note: 'Cut from a small fish. For small-to-medium fish.' },
   { id: 'livefish', name: 'Live Baitfish', price: 0, bait: true, fromCreel: 'smallmed', give: 1, kind: 'livefish', sink: 0.55, colour: '#d9b46a', note: 'A small-to-medium fish, hooked alive. For medium fish.' },
   { id: 'cutbait', name: 'Cut Fish Chunk', price: 0, bait: true, fromCreel: 'medium', give: 2, kind: 'cutbait', sink: 0.9, colour: '#d97a6a', note: 'Cut from a medium fish. For the big ones.' },

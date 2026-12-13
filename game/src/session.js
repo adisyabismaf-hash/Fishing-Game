@@ -15,7 +15,8 @@ import { actionHeld, actionPressed, isHeld, wasPressed } from './input.js';
 import { say, loadGame, clearSave, createState } from './state.js';
 import { toggleMute } from './audio.js';
 import { weatherTip } from './weather.js';
-import { shopLayout, ledgerLayout } from './draw/panels.js';
+import { actOnBagRow, moveBagCursor, switchBagTab, openBag, BAG_TABS } from './inventory.js';
+import { shopLayout, bagLayout, ledgerLayout } from './draw/panels.js';
 
 const inside = (m, r) => m.x >= r.x && m.x <= r.x + r.w && m.y >= r.y && m.y <= r.y + r.h;
 
@@ -65,6 +66,9 @@ export function updateGame(state, frame, dt = STEP) {
     case 'shop':
       updateShopScreen(state, frame);
       break;
+    case 'bag':
+      updateBagScreen(state, frame);
+      break;
     case 'journal':
       if (wasPressed(frame, 'Escape', 'KeyJ', 'Enter') || frame.mouse.clicked) state.screen = 'fish';
       break;
@@ -104,6 +108,30 @@ function updateShopScreen(state, frame) {
   if (inside(frame.mouse, layout.close)) state.screen = 'fish';
 }
 
+function updateBagScreen(state, frame) {
+  if (wasPressed(frame, 'Escape', 'KeyI')) state.screen = 'fish';
+  if (wasPressed(frame, 'ArrowLeft', 'KeyA')) switchBagTab(state, -1);
+  if (wasPressed(frame, 'ArrowRight', 'KeyD', 'Tab')) switchBagTab(state, 1);
+  if (wasPressed(frame, 'ArrowUp', 'KeyW')) moveBagCursor(state, -1);
+  if (wasPressed(frame, 'ArrowDown', 'KeyS')) moveBagCursor(state, 1);
+  if (wasPressed(frame, 'Enter', 'Space')) actOnBagRow(state, state.bagCursor);
+  if (!frame.mouse.clicked) return;
+  const layout = bagLayout(state);
+  layout.tabs.forEach((tab, i) => {
+    if (inside(frame.mouse, tab)) {
+      state.bagTab = BAG_TABS[i];
+      state.bagCursor = 0;
+    }
+  });
+  layout.items.forEach((row, i) => {
+    if (inside(frame.mouse, row)) {
+      state.bagCursor = i;
+      actOnBagRow(state, i);
+    }
+  });
+  if (inside(frame.mouse, layout.close)) state.screen = 'fish';
+}
+
 function updateLedgerScreen(state, frame) {
   const layout = ledgerLayout();
   if (wasPressed(frame, 'Enter', 'Space') || (frame.mouse.clicked && inside(frame.mouse, layout.next))) {
@@ -135,6 +163,10 @@ function updateFishing(state, frame, dt) {
     }
     if (wasPressed(frame, 'KeyB')) {
       state.screen = 'shop';
+      return;
+    }
+    if (wasPressed(frame, 'KeyI')) {
+      openBag(state);
       return;
     }
     if (wasPressed(frame, 'KeyJ')) {
